@@ -540,6 +540,7 @@ export function generatePlainTextReport(
   }
 
   // 2. Inne zmiany w płucach
+  lines.push('');
   lines.push('2. Inne zmiany w płucach');
   const section2Sublines: string[] = [];
 
@@ -633,6 +634,7 @@ export function generatePlainTextReport(
   }
 
   // 3. Śródpiersie, w tym węzły chłonne
+  lines.push('');
   lines.push('3. Śródpiersie, w tym węzły chłonne');
   const medClauses: string[] = [];
   if (state.lymphNodes === 'normal') {
@@ -679,6 +681,7 @@ export function generatePlainTextReport(
   }
 
   // 4. Serce i naczynia wieńcowe
+  lines.push('');
   lines.push('4. Serce i naczynia wieńcowe');
   const cacDet =
     state.cacGrade !== 'none' && state.cacDetail.trim()
@@ -780,6 +783,7 @@ export function generatePlainTextReport(
 
   let nextSectionNum = 5;
   if (hasBonesDeviation || state.alwaysIncludeBonesAndAbdomen) {
+    lines.push('');
     lines.push(`${nextSectionNum}. Układ kostny i ściana klatki piersiowej`);
     nextSectionNum += 1;
     if (hasBonesDeviation) {
@@ -790,6 +794,7 @@ export function generatePlainTextReport(
   }
 
   if (hasAbdDeviation || state.alwaysIncludeBonesAndAbdomen) {
+    lines.push('');
     lines.push(`${nextSectionNum}. Zmiany poniżej przepony`);
     if (hasAbdDeviation) {
       lines.push(formatClauseList(wovenAbd.clauses));
