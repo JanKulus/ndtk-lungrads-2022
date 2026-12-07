@@ -54,6 +54,23 @@ export function Step5HeartVessels({
             </button>
           ))}
         </div>
+
+        {state.cacGrade !== 'none' && (
+          <div className="space-y-1 pt-1">
+            <label className="block text-xs text-slate-400">
+              Wpis ręczny — lokalizacja / opis zwapnień wieńcowych (opcjonalnie)
+            </label>
+            <input
+              type="text"
+              value={state.cacDetail}
+              onChange={(e) =>
+                onChangeState((prev) => ({ ...prev, cacDetail: e.target.value }))
+              }
+              placeholder="np. głównie w LAD i RCA / stent w GPZ"
+              className="w-full px-3 py-1.5 text-xs rounded bg-[#0B101A] border border-[#283650] text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+            />
+          </div>
+        )}
       </div>
 
       {/* Pericardial Effusion */}

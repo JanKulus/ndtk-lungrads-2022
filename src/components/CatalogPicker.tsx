@@ -267,17 +267,28 @@ export function CatalogPicker({
         </div>
       )}
 
-      {/* Contextual Note Weaving Field */}
+      {/* Contextual Note / Free-Text Field */}
       <div className="space-y-1.5">
-        <label className="block text-xs font-medium text-slate-300">
-          Dodatkowe uwagi (wplatane kontekstowo w zdanie tego działu)
-        </label>
-        <input
-          type="text"
+        <div className="flex items-center justify-between gap-2">
+          <label className="block text-xs font-medium text-slate-300">
+            Wpis ręczny / dodatkowe uwagi do tego działu
+          </label>
+          {noteValue.trim() && (
+            <button
+              type="button"
+              onClick={() => onNoteChange('')}
+              className="text-[11px] text-slate-400 hover:text-slate-200 transition-colors"
+            >
+              Wyczyść
+            </button>
+          )}
+        </div>
+        <textarea
+          rows={2}
           value={noteValue}
           onChange={(e) => onNoteChange(e.target.value)}
           placeholder={notePlaceholder}
-          className="w-full px-3 py-2 text-[13px] rounded-md bg-[#0D131F] border border-[#25334C] text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+          className="w-full px-3 py-2 text-[13px] rounded-md bg-[#0D131F] border border-[#25334C] text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none resize-y"
         />
       </div>
     </div>

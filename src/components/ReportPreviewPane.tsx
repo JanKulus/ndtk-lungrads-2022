@@ -225,7 +225,7 @@ export function ReportPreviewPane({
             onChange={(e) => onManualEdit(e.target.value)}
             spellCheck={false}
             aria-label="Edytowalny podgląd opisu NDTK do RIS"
-            className="flex-1 w-full resize-none rounded-md bg-[#090D15] border border-[#24314A] focus:border-sky-500 focus:outline-none p-3.5 font-mono text-[12.5px] leading-relaxed text-slate-200 tabular-nums"
+            className="flex-1 w-full resize-none rounded-md bg-[#090D15] border border-[#24314A] focus:border-sky-500 focus:outline-none p-3.5 font-mono text-[12.5px] leading-relaxed text-slate-200 tabular-nums [tab-size:4]"
           />
         </div>
 
@@ -365,7 +365,7 @@ export function ReportPreviewPane({
               spellCheck={false}
               autoFocus
               aria-label="Pełnoekranowy edytowalny opis NDTK do RIS"
-              className="flex-1 w-full max-w-5xl mx-auto resize-none rounded-md bg-[#090D15] border border-[#283854] focus:border-sky-500 focus:outline-none p-6 font-mono text-[14px] leading-relaxed text-slate-100 tabular-nums"
+              className="flex-1 w-full max-w-5xl mx-auto resize-none rounded-md bg-[#090D15] border border-[#283854] focus:border-sky-500 focus:outline-none p-6 font-mono text-[14px] leading-relaxed text-slate-100 tabular-nums [tab-size:4]"
             />
           </div>
         </div>

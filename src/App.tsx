@@ -21,7 +21,7 @@ import { CatalogItem, MainTab, ReportState } from './types/ndtk';
 
 const STEPS = [
   { num: 1, short: 'Technika', title: '1. Technika i porównanie' },
-  { num: 2, short: 'Płuca (G/T/Z)', title: '2. Płuca — guzki (G), torbiele (T), zmiany zapalne (Z) i miąższ' },
+  { num: 2, short: 'Płuca (I, II / T / Z)', title: '2. Płuca — guzki (I, II…), torbiele (T), zmiany zapalne (Z) i miąższ' },
   { num: 3, short: 'Oskrzela i opłucna', title: '3. Drzewo oskrzelowe (Moduł D) i opłucna' },
   { num: 4, short: 'Śródpiersie', title: '4. Śródpiersie, węzły chłonne, przełyk i tarczyca' },
   { num: 5, short: 'Serce i naczynia', title: '5. Serce, osierdzie, naczynia wieńcowe i duże naczynia' },
@@ -81,7 +81,8 @@ export default function App() {
     const s1 =
       (state.technique.templateMode === 'followup' ? 1 : 0) +
       (state.technique.quality !== 'good' ? 1 : 0) +
-      (state.technique.missingPriorExams ? 1 : 0);
+      (state.technique.missingPriorExams ? 1 : 0) +
+      (state.technique.customNote.trim() ? 1 : 0);
 
     const s2 =
       state.nodules.length +
@@ -125,7 +126,10 @@ export default function App() {
       (state.sectionNotes.abdomen.trim() ? 1 : 0);
 
     const s8 =
-      evaluation.activeSFindings.length + (state.manualCategoryOverride ? 1 : 0);
+      evaluation.activeSFindings.length +
+      (state.manualCategoryOverride ? 1 : 0) +
+      (state.customRecommendation.trim() ? 1 : 0) +
+      (state.customConclusionNote.trim() ? 1 : 0);
 
     return { 1: s1, 2: s2, 3: s3, 4: s4, 5: s5, 6: s6, 7: s7, 8: s8 } as Record<number, number>;
   }, [state, catalog, evaluation.activeSFindings.length]);

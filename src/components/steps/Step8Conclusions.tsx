@@ -147,6 +147,80 @@ export function Step8Conclusions({ state, evaluation, onChangeState }: Step8Conc
         )}
       </div>
 
+      {/* Manual Recommendation & Additional Conclusions */}
+      <div className="p-4 rounded-md bg-[#111724] border border-[#222E44] space-y-4">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="block text-[13px] font-semibold text-slate-200">
+              Wpis ręczny — pkt 2. Zalecenie (opcjonalne nadpisanie)
+            </label>
+            <div className="flex items-center gap-2">
+              {!state.customRecommendation.trim() ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeState((prev) => ({
+                      ...prev,
+                      customRecommendation: evaluation.recommendation,
+                    }))
+                  }
+                  className="text-xs text-sky-300 hover:text-sky-200 transition-colors"
+                >
+                  Wklej domyślne do edycji
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeState((prev) => ({ ...prev, customRecommendation: '' }))
+                  }
+                  className="text-xs text-slate-400 hover:text-slate-200 transition-colors"
+                >
+                  Przywróć automatyczne
+                </button>
+              )}
+            </div>
+          </div>
+          <textarea
+            rows={2}
+            value={state.customRecommendation}
+            onChange={(e) =>
+              onChangeState((prev) => ({ ...prev, customRecommendation: e.target.value }))
+            }
+            placeholder={`Automatycznie: ${evaluation.recommendation}`}
+            className="w-full px-3 py-2 text-[13px] rounded-md bg-[#0B101A] border border-[#283650] text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none resize-y"
+          />
+        </div>
+
+        <div className="pt-3 border-t border-[#1E2A3F] space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <label className="block text-[13px] font-semibold text-slate-200">
+              Wpis ręczny — dodatkowe uwagi we WNIOSKACH (pkt 4, opcjonalnie)
+            </label>
+            {state.customConclusionNote.trim() && (
+              <button
+                type="button"
+                onClick={() =>
+                  onChangeState((prev) => ({ ...prev, customConclusionNote: '' }))
+                }
+                className="text-xs text-slate-400 hover:text-slate-200 transition-colors"
+              >
+                Wyczyść
+              </button>
+            )}
+          </div>
+          <textarea
+            rows={2}
+            value={state.customConclusionNote}
+            onChange={(e) =>
+              onChangeState((prev) => ({ ...prev, customConclusionNote: e.target.value }))
+            }
+            placeholder="np. wskazana korelacja z dokumentacją onkologiczną / porównanie z badaniem PET-TK"
+            className="w-full px-3 py-2 text-[13px] rounded-md bg-[#0B101A] border border-[#283650] text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none resize-y"
+          />
+        </div>
+      </div>
+
       {/* Report Structure Options */}
       <div className="p-4 rounded-md bg-[#111724] border border-[#222E44] space-y-3">
         <h3 className="text-[13px] font-semibold text-slate-200">Opcje struktury opisu</h3>

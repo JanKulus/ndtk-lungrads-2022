@@ -1,3 +1,4 @@
+import { toRoman } from '../data/defaultCatalog';
 import {
   AirwayNodule,
   AtypicalCyst,
@@ -131,7 +132,7 @@ function evaluateSolidThreshold(
 }
 
 export function evaluateSingleNodule(nodule: LungNodule, index: number): EntityAssessment {
-  const code = `G${index + 1}`;
+  const code = toRoman(index + 1);
   if (nodule.resolvedInflammatory || nodule.dynamics === 'resolved') {
     return {
       code,
@@ -834,12 +835,14 @@ export function createInitialReportState(): ReportState {
       quality: 'good',
       qualityDetail: '',
       missingPriorExams: false,
+      customNote: '',
     },
     nodules: [],
     cysts: [],
     resolvedSummary: '',
     thinWalledCysts: false,
     emphysema: 'none',
+    emphysemaDetail: '',
     inflammatory: [],
     airways: [],
     pleuralEffusion: 'none',
@@ -853,6 +856,7 @@ export function createInitialReportState(): ReportState {
     thyroid: 'normal',
     thyroidDetail: '',
     cacGrade: 'none',
+    cacDetail: '',
     pericardialEffusion: 'none',
     pericardialThicknessMm: '',
     cardiomegaly: false,
@@ -871,6 +875,8 @@ export function createInitialReportState(): ReportState {
     manualCategoryOverride: '',
     excludedSIds: [],
     alwaysIncludeBonesAndAbdomen: true,
+    customRecommendation: '',
+    customConclusionNote: '',
     selectedCatalogIds: [],
     sectionNotes: {
       lungs: '',

@@ -328,6 +328,30 @@ export function Step1Technique({ technique, onChange }: Step1TechniqueProps) {
             <span className="font-mono text-xs text-violet-300">-&gt; Kat. 0</span>
           </span>
         </label>
+
+        <div className="pt-3 border-t border-[#1E2A3F] space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <label className="block text-xs font-medium text-slate-300">
+              Wpis ręczny — dodatkowa uwaga techniczna (opcjonalnie)
+            </label>
+            {technique.customNote.trim() && (
+              <button
+                type="button"
+                onClick={() => onChange({ customNote: '' })}
+                className="text-[11px] text-slate-400 hover:text-slate-200"
+              >
+                Wyczyść
+              </button>
+            )}
+          </div>
+          <input
+            type="text"
+            value={technique.customNote}
+            onChange={(e) => onChange({ customNote: e.target.value })}
+            placeholder="np. badanie wykonano przy niepełnym wdechu / w ułożeniu na brzuchu"
+            className="w-full px-3 py-2 text-[13px] rounded-md bg-[#0B101A] border border-[#283650] text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+          />
+        </div>
       </div>
     </div>
   );

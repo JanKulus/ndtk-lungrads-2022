@@ -91,6 +91,7 @@ export function CalculatorTab() {
       vdtDays: '',
       prevCategory,
       resolvedInflammatory: false,
+      customNote: '',
     };
     return evaluateSingleNodule(tempNodule, 0);
   }, [

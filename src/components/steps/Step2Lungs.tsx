@@ -1,5 +1,6 @@
-import { AlertCircle, Plus, Trash2 } from 'lucide-react';
-import { expandLocationCode, LOBE_SEGMENT_PRESETS } from '../../data/defaultCatalog';
+import { useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
+import { LOBE_SEGMENT_PRESETS, toRoman } from '../../data/defaultCatalog';
 import { computeMeanDiameter, formatMm } from '../../engine/lungRads2022';
 import {
   AtypicalCyst,
@@ -43,6 +44,72 @@ const CAT_BADGE_STYLE: Record<LungRadsCategory, string> = {
   '4X': 'text-rose-200 border-rose-400 bg-rose-950/80',
 };
 
+const RIGHT_SEGMENTS = LOBE_SEGMENT_PRESETS.filter((p) => p.code.startsWith('PS'));
+const LEFT_SEGMENTS = LOBE_SEGMENT_PRESETS.filter((p) => p.code.startsWith('LS'));
+const PRESET_CODES = new Set(LOBE_SEGMENT_PRESETS.map((p) => p.code));
+
+interface SegmentSelectProps {
+  value: string;
+  onChange: (val: string) => void;
+  compact?: boolean;
+}
+
+function SegmentSelect({ value, onChange, compact = false }: SegmentSelectProps) {
+  const trimmed = value.trim();
+  const isCustomValue = trimmed !== '' && !PRESET_CODES.has(trimmed);
+  const [customMode, setCustomMode] = useState(isCustomValue);
+  const showCustomInput = customMode || isCustomValue;
+  const selectValue = showCustomInput ? '__custom__' : trimmed;
+  const textSize = compact ? 'text-xs' : 'text-[13px]';
+
+  return (
+    <div className="space-y-1.5">
+      <select
+        value={selectValue}
+        onChange={(e) => {
+          const next = e.target.value;
+          if (next === '__custom__') {
+            setCustomMode(true);
+            if (PRESET_CODES.has(trimmed)) {
+              onChange('');
+            }
+          } else {
+            setCustomMode(false);
+            onChange(next);
+          }
+        }}
+        className={`w-full px-2.5 py-1.5 ${textSize} font-mono rounded bg-[#0B101A] border border-[#283650] text-slate-100 focus:border-sky-500 focus:outline-none`}
+      >
+        <option value="">— wybierz segment —</option>
+        <optgroup label="Płuco prawe (PS)">
+          {RIGHT_SEGMENTS.map((p) => (
+            <option key={p.code} value={p.code}>
+              {p.label}
+            </option>
+          ))}
+        </optgroup>
+        <optgroup label="Płuco lewe (LS)">
+          {LEFT_SEGMENTS.map((p) => (
+            <option key={p.code} value={p.code}>
+              {p.label}
+            </option>
+          ))}
+        </optgroup>
+        <option value="__custom__">Inna lokalizacja (wpisz ręcznie)…</option>
+      </select>
+      {showCustomInput && (
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="np. na granicy PS1/PS2"
+          className={`w-full px-2.5 py-1.5 ${textSize} rounded bg-[#0B101A] border border-[#283650] text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none`}
+        />
+      )}
+    </div>
+  );
+}
+
 function createNewNodule(type: NoduleType, isFollowup: boolean): LungNodule {
   return {
     id: `nod_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -75,6 +142,7 @@ function createNewNodule(type: NoduleType, isFollowup: boolean): LungNodule {
     vdtDays: '',
     prevCategory: '',
     resolvedInflammatory: false,
+    customNote: '',
   };
 }
 
@@ -92,6 +160,7 @@ function createNewCyst(isFollowup: boolean): AtypicalCyst {
     dynamics: isFollowup ? 'stable' : 'baseline',
     prevCategory: '',
     intervalMonths: '',
+    customNote: '',
   };
 }
 
@@ -176,19 +245,10 @@ export function Step2Lungs({
 
   return (
     <div className="space-y-6">
-      {/* Datalist for fast segment code autocomplete */}
-      <datalist id="segment-presets">
-        {LOBE_SEGMENT_PRESETS.map((p) => (
-          <option key={p.code} value={p.code}>
-            {p.label}
-          </option>
-        ))}
-      </datalist>
-
       {/* Quick-Add Bar */}
       <div className="space-y-2">
         <div className="text-xs font-medium text-slate-400">
-          Dodaj zmianę ogniskową płuc (każda numerowana osobno: G1, G2… / T1, T2…)
+          Dodaj zmianę ogniskową płuc (każda numerowana osobno: I, II… / T1, T2…)
         </div>
         <div className="flex flex-wrap gap-2">
           <button
@@ -197,7 +257,7 @@ export function Step2Lungs({
             className="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#18263D] hover:bg-[#213453] border border-sky-500/60 text-sky-200 flex items-center gap-1.5 transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Lity (G)</span>
+            <span>Lity</span>
           </button>
           <button
             type="button"
@@ -205,7 +265,7 @@ export function Step2Lungs({
             className="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#152433] hover:bg-[#1C3044] border border-teal-500/50 text-teal-200 flex items-center gap-1.5 transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Przyopłucnowy (G)</span>
+            <span>Przyopłucnowy</span>
           </button>
           <button
             type="button"
@@ -213,7 +273,7 @@ export function Step2Lungs({
             className="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#241D17] hover:bg-[#31271E] border border-orange-500/50 text-orange-200 flex items-center gap-1.5 transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Part-solid (G)</span>
+            <span>Part-solid</span>
           </button>
           <button
             type="button"
@@ -221,7 +281,7 @@ export function Step2Lungs({
             className="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#182130] hover:bg-[#222F44] border border-slate-500/50 text-slate-200 flex items-center gap-1.5 transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>GGN (G)</span>
+            <span>GGN</span>
           </button>
           <button
             type="button"
@@ -229,7 +289,7 @@ export function Step2Lungs({
             className="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#13241D] hover:bg-[#193027] border border-emerald-600/50 text-emerald-200 flex items-center gap-1.5 transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Łagodny Kat. 1 (G)</span>
+            <span>Łagodny Kat. 1</span>
           </button>
           <button
             type="button"
@@ -246,12 +306,12 @@ export function Step2Lungs({
       {state.nodules.length === 0 ? (
         <div className="px-4 py-3.5 rounded-md bg-[#101622] border border-[#202B3F] text-xs text-slate-400">
           Brak dodanych guzków — opis domyślny: płuca bez podejrzanych guzków (Lung-RADS 1). Kliknij
-          powyżej, aby dodać guzek G1.
+          powyżej, aby dodać guzek I.
         </div>
       ) : (
         <div className="space-y-3.5">
           {state.nodules.map((nodule, idx) => {
-            const code = `G${idx + 1}`;
+            const code = `${toRoman(idx + 1)}.`;
             const assessment = assessments[nodule.id];
             const cat = assessment?.category || '2';
             const mean = computeMeanDiameter(nodule.longAxisMm, nodule.shortAxisMm);
@@ -278,12 +338,6 @@ export function Step2Lungs({
                     >
                       Kat. {cat}
                     </span>
-                    {(missingVol || missingSolidVol) && (
-                      <span className="px-2 py-0.5 text-[11px] font-semibold rounded bg-rose-950/80 border border-rose-500/70 text-rose-200 flex items-center gap-1">
-                        <AlertCircle className="w-3 h-3" />
-                        <span>Brak obj. mm³!</span>
-                      </span>
-                    )}
                   </div>
                   <button
                     type="button"
@@ -300,22 +354,11 @@ export function Step2Lungs({
                   {/* Row 1: Location & Series/Image & Dynamics */}
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                     <div className="sm:col-span-5 space-y-1">
-                      <label className="block text-xs text-slate-400">
-                        Segment płuca (np. PS1, PS5, PS10, LS8)
-                      </label>
-                      <input
-                        type="text"
-                        list="segment-presets"
+                      <label className="block text-xs text-slate-400">Segment płuca</label>
+                      <SegmentSelect
                         value={nodule.locationCode}
-                        onChange={(e) => updateNodule(nodule.id, { locationCode: e.target.value })}
-                        placeholder="np. PS6 lub LS8"
-                        className="w-full px-2.5 py-1.5 text-[13px] font-mono rounded bg-[#0B101A] border border-[#283650] text-slate-100 focus:border-sky-500 focus:outline-none"
+                        onChange={(val) => updateNodule(nodule.id, { locationCode: val })}
                       />
-                      {nodule.locationCode.trim() && (
-                        <div className="text-[11px] text-sky-400/90 truncate">
-                          -&gt; {expandLocationCode(nodule.locationCode)}
-                        </div>
-                      )}
                     </div>
 
                     <div className="sm:col-span-3 space-y-1">
@@ -396,24 +439,20 @@ export function Step2Lungs({
                       </div>
 
                       <div className="sm:col-span-4 space-y-1">
-                        <label
-                          className={`block text-xs font-medium ${
-                            missingVol ? 'text-rose-300' : 'text-slate-300'
-                          }`}
-                        >
+                        <label className="block text-xs text-slate-400">
                           {nodule.type === 'part_solid'
-                            ? 'Obj. całkowita (mm³) *'
-                            : 'Objętość wolumetryczna (mm³) *'}
+                            ? 'Obj. całkowita (mm³)'
+                            : 'Objętość wolumetryczna (mm³)'}
                         </label>
                         <input
                           type="text"
                           inputMode="numeric"
                           value={nodule.volumeMm3}
                           onChange={(e) => updateNodule(nodule.id, { volumeMm3: e.target.value })}
-                          placeholder="wymagane, np. 124"
+                          placeholder="np. 124"
                           className={`w-full px-2.5 py-1.5 text-[13px] font-mono tabular-nums rounded bg-[#0B101A] border text-slate-100 placeholder:text-slate-500 focus:outline-none ${
                             missingVol
-                              ? 'border-rose-500/80 focus:border-rose-400'
+                              ? 'border-[#283650] border-b-2 border-b-amber-400/80 focus:border-sky-500'
                               : 'border-[#283650] focus:border-sky-500'
                           }`}
                         />
@@ -461,12 +500,8 @@ export function Step2Lungs({
                           </div>
                         </div>
                         <div className="sm:col-span-4 space-y-1">
-                          <label
-                            className={`block text-xs font-medium ${
-                              missingSolidVol ? 'text-rose-300' : 'text-slate-300'
-                            }`}
-                          >
-                            Obj. komp. litej (mm³) *
+                          <label className="block text-xs text-slate-400">
+                            Obj. komp. litej (mm³)
                           </label>
                           <input
                             type="text"
@@ -475,10 +510,10 @@ export function Step2Lungs({
                             onChange={(e) =>
                               updateNodule(nodule.id, { solidVolumeMm3: e.target.value })
                             }
-                            placeholder="wymagane, np. 38"
+                            placeholder="np. 38"
                             className={`w-full px-2.5 py-1.5 text-[13px] font-mono tabular-nums rounded bg-[#0B101A] border text-slate-100 placeholder:text-slate-500 focus:outline-none ${
                               missingSolidVol
-                                ? 'border-rose-500/80 focus:border-rose-400'
+                                ? 'border-[#283650] border-b-2 border-b-amber-400/80 focus:border-sky-500'
                                 : 'border-[#283650] focus:border-sky-500'
                             }`}
                           />
@@ -835,6 +870,20 @@ export function Step2Lungs({
                     </div>
                   )}
 
+                  {/* Optional per-nodule free-text note */}
+                  <div className="space-y-1">
+                    <label className="block text-xs text-slate-400">
+                      Wpis ręczny — dodatkowy opis guzka (opcjonalnie)
+                    </label>
+                    <input
+                      type="text"
+                      value={nodule.customNote}
+                      onChange={(e) => updateNodule(nodule.id, { customNote: e.target.value })}
+                      placeholder="np. z wciągnięciem opłucnej / z bronchogramem powietrznym / kawitacja"
+                      className="w-full px-2.5 py-1.5 text-xs rounded bg-[#0B101A] border border-[#283650] text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+                    />
+                  </div>
+
                   {/* Rule rationale line */}
                   {assessment && (
                     <div className="text-[11px] text-slate-400 pt-1">
@@ -860,7 +909,7 @@ export function Step2Lungs({
             onChange={(e) =>
               onChangeState((prev) => ({ ...prev, resolvedSummary: e.target.value }))
             }
-            placeholder="np. drobny guzek G2 z poprzedniego badania w PS10 uległ całkowitej regresji"
+            placeholder="np. drobny guzek II z poprzedniego badania w PS10 uległ całkowitej regresji"
             className="w-full px-3 py-2 text-[13px] rounded-md bg-[#0D131F] border border-[#25334C] text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
           />
         </div>
@@ -905,20 +954,12 @@ export function Step2Lungs({
                 <div className="p-4 space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                     <div className="space-y-1">
-                      <label className="block text-xs text-slate-400">Segment (np. PS2, LS8)</label>
-                      <input
-                        type="text"
-                        list="segment-presets"
+                      <label className="block text-xs text-slate-400">Segment płuca</label>
+                      <SegmentSelect
                         value={cyst.locationCode}
-                        onChange={(e) => updateCyst(cyst.id, { locationCode: e.target.value })}
-                        placeholder="np. PS2"
-                        className="w-full px-2.5 py-1.5 text-xs font-mono rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                        onChange={(val) => updateCyst(cyst.id, { locationCode: val })}
+                        compact
                       />
-                      {cyst.locationCode.trim() && (
-                        <div className="text-[11px] text-sky-400/90 truncate">
-                          -&gt; {expandLocationCode(cyst.locationCode)}
-                        </div>
-                      )}
                     </div>
                     <div className="space-y-1">
                       <label className="block text-xs text-slate-400">Seria / obraz</label>
@@ -1061,6 +1102,18 @@ export function Step2Lungs({
                       />
                     </div>
                   </div>
+                  <div className="space-y-1">
+                    <label className="block text-xs text-slate-400">
+                      Wpis ręczny — dodatkowy opis torbieli (opcjonalnie)
+                    </label>
+                    <input
+                      type="text"
+                      value={cyst.customNote}
+                      onChange={(e) => updateCyst(cyst.id, { customNote: e.target.value })}
+                      placeholder="np. przylega do opłucnej / drobne przegrody wewnętrzne"
+                      className="w-full px-2.5 py-1.5 text-xs rounded bg-[#0B101A] border border-[#283650] text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+                    />
+                  </div>
                   {assessment && (
                     <div className="text-[11px] text-slate-400">
                       Reguła v2022: <span className="text-slate-300">{assessment.reason}</span>
@@ -1115,6 +1168,22 @@ export function Step2Lungs({
               </button>
             ))}
           </div>
+          {state.emphysema !== 'none' && (
+            <div className="space-y-1 pt-1">
+              <label className="block text-xs text-slate-400">
+                Wpis ręczny — typ / lokalizacja rozedmy (opcjonalnie)
+              </label>
+              <input
+                type="text"
+                value={state.emphysemaDetail}
+                onChange={(e) =>
+                  onChangeState((prev) => ({ ...prev, emphysemaDetail: e.target.value }))
+                }
+                placeholder="np. środkowozrazikowa i okołoprzegrodowa, głównie w płatach górnych"
+                className="w-full px-3 py-1.5 text-xs rounded bg-[#0B101A] border border-[#283650] text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+              />
+            </div>
+          )}
         </div>
       </div>
 
@@ -1187,13 +1256,10 @@ export function Step2Lungs({
                     </button>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <input
-                      type="text"
-                      list="segment-presets"
+                    <SegmentSelect
                       value={inf.locationCode}
-                      onChange={(e) => updateInflammatory(inf.id, { locationCode: e.target.value })}
-                      placeholder="Segment (np. PS8, LS6)"
-                      className="px-2.5 py-1.5 text-xs font-mono rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                      onChange={(val) => updateInflammatory(inf.id, { locationCode: val })}
+                      compact
                     />
                     <input
                       type="text"

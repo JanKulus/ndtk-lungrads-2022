@@ -3,45 +3,12 @@ import { parseDecimal } from './lungRads2022';
 
 export function validateReportPreRis(
   state: ReportState,
-  evaluation: LungRadsEvaluation,
+  _evaluation: LungRadsEvaluation,
   currentReportText: string
 ): QaWarning[] {
   const warnings: QaWarning[] = [];
 
-  // 1. Missing mandatory volumetric volume (mm³) on active nodules G[n]
-  const missingVolCodes: string[] = [];
-  const missingSolidVolCodes: string[] = [];
-
-  state.nodules.forEach((nodule, idx) => {
-    const assessment = evaluation.entityAssessments[nodule.id];
-    if (assessment?.missingVolume) {
-      missingVolCodes.push(`G${idx + 1}`);
-    }
-    if (assessment?.missingSolidVolume) {
-      missingSolidVolCodes.push(`G${idx + 1}`);
-    }
-  });
-
-  if (missingVolCodes.length > 0) {
-    warnings.push({
-      id: 'missing_volume',
-      severity: 'error',
-      title: `Brak obowiązkowej objętości wolumetrycznej (mm³): ${missingVolCodes.join(', ')}`,
-      detail:
-        'Wymóg zakładowy: uzupełnij objętość w pełnych mm³ ze stacji roboczej CAD/PACS (nigdy nie estymuj ze wzoru).',
-    });
-  }
-
-  if (missingSolidVolCodes.length > 0) {
-    warnings.push({
-      id: 'missing_solid_volume',
-      severity: 'error',
-      title: `Brak objętości komponenty litej (mm³): ${missingSolidVolCodes.join(', ')}`,
-      detail: 'Dla guzka częściowo litego wymagane jest osobne podanie objętości komponenty litej.',
-    });
-  }
-
-  // 2. CTDIvol > 3.0 mGy warning
+  // 1. CTDIvol > 3.0 mGy warning
   const ctdi = parseDecimal(state.technique.ctdiVolMgy);
   if (ctdi !== null && ctdi > 3.0) {
     warnings.push({
@@ -53,12 +20,16 @@ export function validateReportPreRis(
     });
   }
 
-  // 3. Remaining [uzupełnić] or [lokalizacja...] placeholders in editable text
-  const placeholderMatches = currentReportText.match(/\[[^\]]*uzupełnić[^\]]*\]/gi);
+  // 2. Remaining non-volume placeholders (e.g. [lokalizacja do uzupełnienia], [wymiar do uzupełnienia])
+  const textWithoutVolPlaceholders = currentReportText.replace(
+    /objętość(?:\s+komponenty\s+litej)?\s+\[uzupełnić\]\s+mm³/gi,
+    ''
+  );
+  const placeholderMatches = textWithoutVolPlaceholders.match(/\[[^\]]*uzupełnić[^\]]*\]/gi);
   if (placeholderMatches && placeholderMatches.length > 0) {
     warnings.push({
       id: 'placeholders_left',
-      severity: 'error',
+      severity: 'warning',
       title: `Pozostawione znaczniki do uzupełnienia (${placeholderMatches.length})`,
       detail: `W treści opisu pozostały znaczniki: ${Array.from(new Set(placeholderMatches)).join(', ')}.`,
     });

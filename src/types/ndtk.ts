@@ -34,6 +34,7 @@ export interface TechniqueState {
   quality: TechnicalQuality;
   qualityDetail: string;
   missingPriorExams: boolean;
+  customNote: string;
 }
 
 export type NoduleType =
@@ -110,6 +111,7 @@ export interface LungNodule {
   vdtDays: string;
   prevCategory: LungRadsCategory | '';
   resolvedInflammatory: boolean;
+  customNote: string;
 }
 
 export type CystWallType = 'jednolite' | 'asymetryczne' | 'guzkowe';
@@ -139,6 +141,7 @@ export interface AtypicalCyst {
   dynamics: CystDynamics;
   prevCategory: LungRadsCategory | '';
   intervalMonths: string;
+  customNote: string;
 }
 
 export type EmphysemaGrade = 'none' | 'mild' | 'moderate_severe';
@@ -175,6 +178,7 @@ export interface AirwayNodule {
   sizeMm: string;
   containsAirSecretion: boolean;
   dynamics: AirwayDynamics;
+  customNote: string;
 }
 
 export type PleuralEffusionGrade = 'none' | 'trace_small' | 'moderate_large';
@@ -228,6 +232,7 @@ export interface ReportState {
   resolvedSummary: string;
   thinWalledCysts: boolean;
   emphysema: EmphysemaGrade;
+  emphysemaDetail: string;
   inflammatory: InflammatoryFinding[];
   // Section 3: Airways & Pleura
   airways: AirwayNodule[];
@@ -244,6 +249,7 @@ export interface ReportState {
   thyroidDetail: string;
   // Section 5: Heart & Vessels
   cacGrade: CacGrade;
+  cacDetail: string;
   pericardialEffusion: PericardialEffusionGrade;
   pericardialThicknessMm: string;
   cardiomegaly: boolean;
@@ -264,6 +270,8 @@ export interface ReportState {
   manualCategoryOverride: LungRadsCategory | '';
   excludedSIds: string[]; // "Znane/stabilne — bez S"
   alwaysIncludeBonesAndAbdomen: boolean;
+  customRecommendation: string;
+  customConclusionNote: string;
   // Catalog selections & contextual notes across sections 2-7
   selectedCatalogIds: string[];
   sectionNotes: SectionNotes;

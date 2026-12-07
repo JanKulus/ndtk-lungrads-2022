@@ -1,4 +1,4 @@
-import { expandLocationCode, formatSeriesImage } from '../data/defaultCatalog';
+import { expandLocationCode, formatSeriesImage, toRoman } from '../data/defaultCatalog';
 import {
   AirwayNodule,
   AtypicalCyst,
@@ -105,7 +105,7 @@ function describeNoduleLine(
   isFollowup: boolean,
   assessmentCat: string
 ): string[] {
-  const code = `G${index + 1}`;
+  const code = toRoman(index + 1);
   const loc = expandLocationCode(nodule.locationCode);
   const serImg = formatSeriesImage(nodule.seriesImage);
   const serSuffix = serImg ? ` (${serImg})` : '';
@@ -114,10 +114,13 @@ function describeNoduleLine(
   const volText = formatVolumePhrase(nodule.volumeMm3, 'objętość');
 
   const lines: string[] = [];
+  const noteSuffix = nodule.customNote?.trim()
+    ? `; ${nodule.customNote.trim().replace(/\.$/, '')}`
+    : '';
 
   if (nodule.resolvedInflammatory || nodule.dynamics === 'resolved') {
     lines.push(
-      `- ${code}: guzek ${loc}${serSuffix} — ustąpił całkowicie w badaniu kontrolnym (charakter zapalny).`
+      `\t${code}. Guzek ${loc}${serSuffix} — ustąpił całkowicie w badaniu kontrolnym (charakter zapalny)${noteSuffix}.`
     );
     return lines;
   }
@@ -128,41 +131,41 @@ function describeNoduleLine(
       nodule.calcification === 'niecharakterystyczne'
         ? ', z niecharakterystycznymi zwapnieniami'
         : ', bez zwapnień';
-    mainDesc = `- ${code}: guzek lity ${loc}${serSuffix}, wymiar ${dimsJoined}, ${volText}, kształt ${describeShape(
+    mainDesc = `\t${code}. Guzek lity ${loc}${serSuffix}, wymiar ${dimsJoined}, ${volText}, kształt ${describeShape(
       nodule.shape
-    )}, ${describeMargins(nodule.margins)}${calcTxt} [Kat. ${assessmentCat}].`;
+    )}, ${describeMargins(nodule.margins)}${calcTxt}${noteSuffix} [Kat. ${assessmentCat}].`;
   } else if (nodule.type === 'part_solid') {
     const solidPair = formatAxisPair(nodule.solidLongAxisMm, nodule.solidShortAxisMm);
     const solidDimsJoined = solidPair.meanText
       ? `${solidPair.dimsText} (${solidPair.meanText})`
       : solidPair.dimsText;
     const solidVolText = formatVolumePhrase(nodule.solidVolumeMm3, 'objętość komponenty litej');
-    mainDesc = `- ${code}: guzek częściowo lity ${loc}${serSuffix}, wymiar całkowity ${dimsJoined}, ${volText}; komponenta lita ${solidDimsJoined}, ${solidVolText}; ${describeMargins(
+    mainDesc = `\t${code}. Guzek częściowo lity ${loc}${serSuffix}, wymiar całkowity ${dimsJoined}, ${volText}; komponenta lita ${solidDimsJoined}, ${solidVolText}; ${describeMargins(
       nodule.margins
-    )} [Kat. ${assessmentCat}].`;
+    )}${noteSuffix} [Kat. ${assessmentCat}].`;
   } else if (nodule.type === 'ggn') {
     const extraGgn = nodule.ggnDoublingInYear
       ? ', podwojenie wymiaru w ciągu roku'
       : nodule.dynamics === 'slow_growth'
       ? ', powolny wzrost bez pojawienia się komponenty litej'
       : '';
-    mainDesc = `- ${code}: guzek typu mlecznej szyby (GGN) ${loc}${serSuffix}, wymiar ${dimsJoined}, ${volText}${extraGgn} [Kat. ${assessmentCat}].`;
+    mainDesc = `\t${code}. Guzek typu mlecznej szyby (GGN) ${loc}${serSuffix}, wymiar ${dimsJoined}, ${volText}${extraGgn}${noteSuffix} [Kat. ${assessmentCat}].`;
   } else if (nodule.type === 'juxtapleural') {
     const typicalTxt =
       assessmentCat === '2'
         ? ' — obraz typowy dla wewnątrzpłucnego węzła chłonnego'
         : '';
-    mainDesc = `- ${code}: guzek przyopłucnowy ${loc} (${describeJuxtaPosition(
+    mainDesc = `\t${code}. Guzek przyopłucnowy ${loc} (${describeJuxtaPosition(
       nodule
     )})${serSuffix}, kształt ${nodule.juxtaShape}, ${describeMargins(
       nodule.margins
-    )}, wymiar ${dimsJoined}, ${volText}${typicalTxt} [Kat. ${assessmentCat}].`;
+    )}, wymiar ${dimsJoined}, ${volText}${typicalTxt}${noteSuffix} [Kat. ${assessmentCat}].`;
   } else {
     // benign
     const diagTxt = nodule.benignDiagnosis === 'hamartoma' ? 'obraz typowy dla hamartoma' : 'obraz typowy dla łagodnego ziarniniaka';
-    mainDesc = `- ${code}: guzek łagodny ${loc}${serSuffix}, wymiar ${dimsJoined}, ${volText}, ${describeBenignFeature(
+    mainDesc = `\t${code}. Guzek łagodny ${loc}${serSuffix}, wymiar ${dimsJoined}, ${volText}, ${describeBenignFeature(
       nodule
-    )} — ${diagTxt} [Kat. 1].`;
+    )} — ${diagTxt}${noteSuffix} [Kat. 1].`;
   }
 
   lines.push(mainDesc);
@@ -226,7 +229,7 @@ function describeNoduleLine(
     }
 
     if (compParts.length > 0) {
-      lines.push(`   Porównanie: ${compParts.join(', ')}.`);
+      lines.push(`\t   Porównanie: ${compParts.join(', ')}.`);
     }
   }
 
@@ -275,7 +278,10 @@ function describeAtypicalCyst(cyst: AtypicalCyst, index: number, cat: string): s
     resolved: ', ustąpiła',
   };
 
-  return `- ${code}: ${morphDesc} ${loc}${serSuffix}${diam}${muralDesc}${dynMap[cyst.dynamics]} [Kat. ${cat}].`;
+  const noteSuffix = cyst.customNote?.trim()
+    ? `; ${cyst.customNote.trim().replace(/\.$/, '')}`
+    : '';
+  return `- ${code}: ${morphDesc} ${loc}${serSuffix}${diam}${muralDesc}${dynMap[cyst.dynamics]}${noteSuffix} [Kat. ${cat}].`;
 }
 
 function describeAirwayNodule(airway: AirwayNodule, index: number, cat: string): string {
@@ -309,7 +315,10 @@ function describeAirwayNodule(airway: AirwayNodule, index: number, cat: string):
       ? ', zmiana nowa'
       : '';
 
-  return `- ${code}: zmiana wewnątrzoskrzelowa ${loc}${serSuffix}${size}${airTxt}${dynTxt} [Kat. ${cat}].`;
+  const noteSuffix = airway.customNote?.trim()
+    ? `; ${airway.customNote.trim().replace(/\.$/, '')}`
+    : '';
+  return `- ${code}: zmiana wewnątrzoskrzelowa ${loc}${serSuffix}${size}${airTxt}${dynTxt}${noteSuffix} [Kat. ${cat}].`;
 }
 
 function describeInflammatory(item: InflammatoryFinding, index: number, cat: string): string {
@@ -462,6 +471,11 @@ export function generatePlainTextReport(
     techParts.push(`Jakość techniczna: badanie niediagnostyczne${det}.`);
   }
 
+  if (state.technique.customNote.trim()) {
+    const note = state.technique.customNote.trim().replace(/\.$/, '');
+    techParts.push(`${note.charAt(0).toUpperCase()}${note.slice(1)}.`);
+  }
+
   lines.push(`TECHNIKA: ${techParts.join(' ')}`);
   lines.push('');
 
@@ -517,7 +531,7 @@ export function generatePlainTextReport(
     resolvedNodules.forEach((n) => {
       const idx = state.nodules.findIndex((x) => x.id === n.id);
       const loc = expandLocationCode(n.locationCode);
-      resolvedParts.push(`G${idx + 1} (${loc}) — ustąpił całkowicie (charakter zapalny)`);
+      resolvedParts.push(`guzek ${toRoman(idx + 1)} (${loc}) — ustąpił całkowicie (charakter zapalny)`);
     });
     if (state.resolvedSummary.trim()) {
       resolvedParts.push(state.resolvedSummary.trim().replace(/\.$/, ''));
@@ -566,9 +580,11 @@ export function generatePlainTextReport(
   // 2d. Inne istotne klinicznie zmiany w płucach (emphysema, pleural effusion, lungs+airways catalog & woven notes)
   const lungClauses: string[] = [];
   if (state.emphysema === 'mild') {
-    lungClauses.push('łagodna rozedma płuc');
+    const det = state.emphysemaDetail.trim() ? ` (${state.emphysemaDetail.trim()})` : '';
+    lungClauses.push(`łagodna rozedma płuc${det}`);
   } else if (state.emphysema === 'moderate_severe') {
-    lungClauses.push('umiarkowana / ciężka rozedma płuc');
+    const det = state.emphysemaDetail.trim() ? ` (${state.emphysemaDetail.trim()})` : '';
+    lungClauses.push(`umiarkowana / ciężka rozedma płuc${det}`);
   }
   catalogBySection('lungs').forEach((item) => lungClauses.push(item.reportText));
   const wovenLungs = weaveNoteIntoClauses('lungs', lungClauses, state.sectionNotes.lungs);
@@ -620,7 +636,7 @@ export function generatePlainTextReport(
   lines.push('3. Śródpiersie, w tym węzły chłonne');
   const medClauses: string[] = [];
   if (state.lymphNodes === 'normal') {
-    medClauses.push('węzły chłonne śródpiersia i wnęk niepowiększone');
+    medClauses.push('węzły chłonne wnęk płucnych i śródpiersia niepowiększone');
   } else if (state.lymphNodes === 'small_calcified') {
     medClauses.push('drobne, niepowiększone, uwapnione węzły chłonne śródpiersia/wnęk o charakterze pozapalnym');
   } else if (state.lymphNodes === 'enlarged_isolated' || state.lymphNodes === 'enlarged_with_nodule') {
@@ -656,7 +672,7 @@ export function generatePlainTextReport(
 
   if (isMedDefault) {
     lines.push(
-      'Węzły chłonne śródpiersia i wnęk niepowiększone. Śródpiersie, przełyk i objęta zakresem badania tarczyca bez istotnych odchyleń.'
+      'Śródpiersie - bez podejrzanych zmian ogniskowych; węzły chłonne wnęk płucnych i śródpiersia niepowiększone.'
     );
   } else {
     lines.push(formatClauseList(wovenMed.clauses));
@@ -664,11 +680,15 @@ export function generatePlainTextReport(
 
   // 4. Serce i naczynia wieńcowe
   lines.push('4. Serce i naczynia wieńcowe');
+  const cacDet =
+    state.cacGrade !== 'none' && state.cacDetail.trim()
+      ? ` (${state.cacDetail.trim().replace(/\.$/, '')})`
+      : '';
   const cacTextMap = {
     none: 'Zwapnienia w tętnicach wieńcowych: brak.',
-    mild: 'Zwapnienia w tętnicach wieńcowych: łagodne.',
-    moderate: 'Zwapnienia w tętnicach wieńcowych: umiarkowane.',
-    severe: 'Zwapnienia w tętnicach wieńcowych: ciężkie.',
+    mild: `Zwapnienia w tętnicach wieńcowych: łagodne${cacDet}.`,
+    moderate: `Zwapnienia w tętnicach wieńcowych: umiarkowane${cacDet}.`,
+    severe: `Zwapnienia w tętnicach wieńcowych: ciężkie${cacDet}.`,
   };
 
   const heartClauses: string[] = [];
@@ -795,7 +815,10 @@ export function generatePlainTextReport(
   lines.push(
     `1. Lung-RADS v2022: kategoria ${evaluation.categoryDisplay}${keyCodesSuffix}.${prevCatSuffix}`
   );
-  lines.push(`2. Zalecenie: ${evaluation.recommendation}`);
+  const finalRecommendation = state.customRecommendation.trim()
+    ? state.customRecommendation.trim().replace(/\.?$/, '.')
+    : evaluation.recommendation;
+  lines.push(`2. Zalecenie: ${finalRecommendation}`);
 
   if (evaluation.activeSFindings.length === 0) {
     lines.push('3. Znaleziska dodatkowe (S): brak.');
@@ -804,6 +827,11 @@ export function generatePlainTextReport(
       .map((item) => `${item.label} — ${item.recommendation}`)
       .join('; ');
     lines.push(`3. Znaleziska dodatkowe (S): ${sList}.`);
+  }
+
+  if (state.customConclusionNote.trim()) {
+    const note = state.customConclusionNote.trim().replace(/\.?$/, '.');
+    lines.push(`4. Uwagi: ${note}`);
   }
 
   return lines.join('\n');

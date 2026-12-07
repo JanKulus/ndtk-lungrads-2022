@@ -496,64 +496,59 @@ export function saveCatalogToStorage(items: CatalogItem[]): void {
   }
 }
 
+export function toRoman(num: number): string {
+  const table: Array<[number, string]> = [
+    [50, 'L'],
+    [40, 'XL'],
+    [10, 'X'],
+    [9, 'IX'],
+    [5, 'V'],
+    [4, 'IV'],
+    [1, 'I'],
+  ];
+  let n = Math.max(1, Math.floor(num));
+  let out = '';
+  for (const [val, sym] of table) {
+    while (n >= val) {
+      out += sym;
+      n -= val;
+    }
+  }
+  return out;
+}
+
 export const LOBE_SEGMENT_PRESETS: Array<{ code: string; label: string }> = [
-  { code: 'PS1', label: 'Płat górny prawy (S1)' },
-  { code: 'PS2', label: 'Płat górny prawy (S2)' },
-  { code: 'PS3', label: 'Płat górny prawy (S3)' },
-  { code: 'PS4', label: 'Płat środkowy (S4)' },
-  { code: 'PS5', label: 'Płat środkowy (S5)' },
-  { code: 'PS6', label: 'Płat dolny prawy (S6)' },
-  { code: 'PS7', label: 'Płat dolny prawy (S7)' },
-  { code: 'PS8', label: 'Płat dolny prawy (S8)' },
-  { code: 'PS9', label: 'Płat dolny prawy (S9)' },
-  { code: 'PS10', label: 'Płat dolny prawy (S10)' },
-  { code: 'LS1+2', label: 'Płat górny lewy (S1+2)' },
-  { code: 'LS3', label: 'Płat górny lewy (S3)' },
-  { code: 'LS4', label: 'Płat górny lewy — języczek (S4)' },
-  { code: 'LS5', label: 'Płat górny lewy — języczek (S5)' },
-  { code: 'LS6', label: 'Płat dolny lewy (S6)' },
-  { code: 'LS8', label: 'Płat dolny lewy (S8)' },
-  { code: 'LS9', label: 'Płat dolny lewy (S9)' },
-  { code: 'LS10', label: 'Płat dolny lewy (S10)' },
+  { code: 'PS1', label: 'PS1' },
+  { code: 'PS2', label: 'PS2' },
+  { code: 'PS3', label: 'PS3' },
+  { code: 'PS4', label: 'PS4' },
+  { code: 'PS5', label: 'PS5' },
+  { code: 'PS6', label: 'PS6' },
+  { code: 'PS7', label: 'PS7' },
+  { code: 'PS8', label: 'PS8' },
+  { code: 'PS9', label: 'PS9' },
+  { code: 'PS10', label: 'PS10' },
+  { code: 'LS1+2', label: 'LS1+2' },
+  { code: 'LS3', label: 'LS3' },
+  { code: 'LS4', label: 'LS4' },
+  { code: 'LS5', label: 'LS5' },
+  { code: 'LS6', label: 'LS6' },
+  { code: 'LS8', label: 'LS8' },
+  { code: 'LS9', label: 'LS9' },
+  { code: 'LS10', label: 'LS10' },
 ];
 
 /**
- * Translates shorthand radiology segment codes such as "PS1", "PS5", "PS10", "LS1+2", "LS8"
- * into full Polish anatomical descriptions, e.g. "w płacie dolnym prawym (S6)".
+ * Formats lung segment codes concisely without expanding full lobe names,
+ * e.g. "LS5" -> "w LS5", "PS10" -> "w PS10".
  */
 export function expandLocationCode(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return '[lokalizacja do uzupełnienia]';
 
   const normalized = trimmed.toUpperCase().replace(/\s+/g, '');
-
-  // Standard PS / LS segment codes: PS1-PS10, LS1-LS10, LS1+2, LS7+8
-  // Right: S1-S3 upper, S4-S5 middle, S6-S10 lower
-  // Left: S1-S5 upper (S4-S5 lingula), S6-S10 lower
-  const psMatch = normalized.match(/^([PL])S(\d+(?:\+\d+)?)$/);
-  if (psMatch) {
-    const side = psMatch[1]; // P or L
-    const segStr = psMatch[2];
-    const firstSeg = parseInt(segStr.split('+')[0], 10);
-
-    if (side === 'P') {
-      if (firstSeg >= 1 && firstSeg <= 3) {
-        return `w płacie górnym prawym (S${segStr})`;
-      }
-      if (firstSeg === 4 || firstSeg === 5) {
-        return `w płacie środkowym (S${segStr})`;
-      }
-      if (firstSeg >= 6 && firstSeg <= 10) {
-        return `w płacie dolnym prawym (S${segStr})`;
-      }
-    } else if (side === 'L') {
-      if (firstSeg >= 1 && firstSeg <= 5) {
-        return `w płacie górnym lewym (S${segStr})`;
-      }
-      if (firstSeg >= 6 && firstSeg <= 10) {
-        return `w płacie dolnym lewym (S${segStr})`;
-      }
-    }
+  if (/^[PL]S\d+(?:\+\d+)?$/.test(normalized)) {
+    return `w ${normalized}`;
   }
 
   // Already free text

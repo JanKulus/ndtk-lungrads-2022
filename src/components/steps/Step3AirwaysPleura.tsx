@@ -37,6 +37,7 @@ export function Step3AirwaysPleura({
       sizeMm: '',
       containsAirSecretion: false,
       dynamics: state.technique.templateMode === 'followup' ? 'persistent_3m' : 'baseline',
+      customNote: '',
     };
     onChangeState((prev) => ({ ...prev, airways: [...prev.airways, item] }));
   };
@@ -197,6 +198,19 @@ export function Step3AirwaysPleura({
                       />
                       <span>Z zawartością powietrza — obraz wydzieliny (obniża do Kat. 2)</span>
                     </label>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="block text-xs text-slate-400">
+                      Wpis ręczny — dodatkowy opis zmiany (opcjonalnie)
+                    </label>
+                    <input
+                      type="text"
+                      value={airway.customNote}
+                      onChange={(e) => updateAirway(airway.id, { customNote: e.target.value })}
+                      placeholder="np. zwęża światło o ok. 50% / z obwodową niedodmą"
+                      className="w-full px-2.5 py-1.5 text-xs rounded bg-[#0B101A] border border-[#283650] text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+                    />
                   </div>
 
                   {assessment && (
