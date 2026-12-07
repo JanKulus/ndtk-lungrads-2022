@@ -1,0 +1,1232 @@
+import { AlertCircle, Plus, Trash2 } from 'lucide-react';
+import { expandLocationCode, LOBE_SEGMENT_PRESETS } from '../../data/defaultCatalog';
+import { computeMeanDiameter, formatMm } from '../../engine/lungRads2022';
+import {
+  AtypicalCyst,
+  CatalogItem,
+  EmphysemaGrade,
+  EntityAssessment,
+  InflammatoryFinding,
+  InflammationType,
+  LungNodule,
+  LungRadsCategory,
+  NoduleDynamics,
+  NoduleType,
+  ReportState,
+} from '../../types/ndtk';
+import { CatalogPicker } from '../CatalogPicker';
+
+interface Step2LungsProps {
+  state: ReportState;
+  assessments: Record<string, EntityAssessment>;
+  catalog: CatalogItem[];
+  onChangeState: (updater: (prev: ReportState) => ReportState) => void;
+  onToggleCatalogItem: (id: string) => void;
+  onUpdateCatalog: (updater: (prev: CatalogItem[]) => CatalogItem[]) => void;
+}
+
+const NODULE_TYPE_LABELS: Record<NoduleType, string> = {
+  solid: 'Guzek lity',
+  juxtapleural: 'Guzek przyopłucnowy',
+  part_solid: 'Guzek częściowo lity (part-solid)',
+  ggn: 'Guzek GGN (mleczna szyba)',
+  benign: 'Guzek łagodny (Kat. 1)',
+};
+
+const CAT_BADGE_STYLE: Record<LungRadsCategory, string> = {
+  '0': 'text-violet-300 border-violet-500/60 bg-violet-950/50',
+  '1': 'text-emerald-300 border-emerald-500/60 bg-emerald-950/50',
+  '2': 'text-teal-300 border-teal-500/60 bg-teal-950/50',
+  '3': 'text-amber-300 border-amber-500/60 bg-amber-950/50',
+  '4A': 'text-orange-300 border-orange-500/60 bg-orange-950/50',
+  '4B': 'text-rose-300 border-rose-500/60 bg-rose-950/50',
+  '4X': 'text-rose-200 border-rose-400 bg-rose-950/80',
+};
+
+function createNewNodule(type: NoduleType, isFollowup: boolean): LungNodule {
+  return {
+    id: `nod_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    type,
+    locationCode: '',
+    seriesImage: '',
+    longAxisMm: '',
+    shortAxisMm: '',
+    volumeMm3: '',
+    shape: 'okragly',
+    margins: 'gladkie',
+    calcification: 'brak',
+    dynamics: isFollowup ? 'stable' : 'baseline',
+    solidLongAxisMm: '',
+    solidShortAxisMm: '',
+    solidVolumeMm3: '',
+    solidCompDynamics: 'unchanged',
+    solidCompPrevMm: '',
+    ggnDoublingInYear: false,
+    juxtaPosition: 'przy_szczelinie',
+    juxtaFissureDetail: '',
+    juxtaShape: 'soczewkowaty',
+    benignFeature: 'zwapnienie_calkowite',
+    benignFatHu: '',
+    benignDiagnosis: 'ziarniniak',
+    prevMeanMm: '',
+    baselineMeanMm: '',
+    intervalMonths: '',
+    volumeChangePct: '',
+    vdtDays: '',
+    prevCategory: '',
+    resolvedInflammatory: false,
+  };
+}
+
+function createNewCyst(isFollowup: boolean): AtypicalCyst {
+  return {
+    id: `cys_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    locationCode: '',
+    seriesImage: '',
+    diameterMm: '',
+    morphology: 'gruboscienna',
+    wallThicknessMm: '2,5',
+    wallType: 'asymetryczne',
+    muralNodule: 'brak',
+    muralNoduleMm: '',
+    dynamics: isFollowup ? 'stable' : 'baseline',
+    prevCategory: '',
+    intervalMonths: '',
+  };
+}
+
+export function Step2Lungs({
+  state,
+  assessments,
+  catalog,
+  onChangeState,
+  onToggleCatalogItem,
+  onUpdateCatalog,
+}: Step2LungsProps) {
+  const isFollowup = state.technique.templateMode === 'followup';
+
+  const addNodule = (type: NoduleType) => {
+    onChangeState((prev) => ({
+      ...prev,
+      nodules: [...prev.nodules, createNewNodule(type, isFollowup)],
+    }));
+  };
+
+  const updateNodule = (id: string, patch: Partial<LungNodule>) => {
+    onChangeState((prev) => ({
+      ...prev,
+      nodules: prev.nodules.map((n) => (n.id === id ? { ...n, ...patch } : n)),
+    }));
+  };
+
+  const removeNodule = (id: string) => {
+    onChangeState((prev) => ({
+      ...prev,
+      nodules: prev.nodules.filter((n) => n.id !== id),
+    }));
+  };
+
+  const addCyst = () => {
+    onChangeState((prev) => ({
+      ...prev,
+      cysts: [...prev.cysts, createNewCyst(isFollowup)],
+    }));
+  };
+
+  const updateCyst = (id: string, patch: Partial<AtypicalCyst>) => {
+    onChangeState((prev) => ({
+      ...prev,
+      cysts: prev.cysts.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+    }));
+  };
+
+  const removeCyst = (id: string) => {
+    onChangeState((prev) => ({
+      ...prev,
+      cysts: prev.cysts.filter((c) => c.id !== id),
+    }));
+  };
+
+  const addInflammatory = (type: InflammationType) => {
+    const item: InflammatoryFinding = {
+      id: `inf_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      type,
+      locationCode: '',
+      description: '',
+    };
+    onChangeState((prev) => ({
+      ...prev,
+      inflammatory: [...prev.inflammatory, item],
+    }));
+  };
+
+  const updateInflammatory = (id: string, patch: Partial<InflammatoryFinding>) => {
+    onChangeState((prev) => ({
+      ...prev,
+      inflammatory: prev.inflammatory.map((x) => (x.id === id ? { ...x, ...patch } : x)),
+    }));
+  };
+
+  const removeInflammatory = (id: string) => {
+    onChangeState((prev) => ({
+      ...prev,
+      inflammatory: prev.inflammatory.filter((x) => x.id !== id),
+    }));
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Datalist for fast segment code autocomplete */}
+      <datalist id="segment-presets">
+        {LOBE_SEGMENT_PRESETS.map((p) => (
+          <option key={p.code} value={p.code}>
+            {p.label}
+          </option>
+        ))}
+      </datalist>
+
+      {/* Quick-Add Bar */}
+      <div className="space-y-2">
+        <div className="text-xs font-medium text-slate-400">
+          Dodaj zmianę ogniskową płuc (każda numerowana osobno: G1, G2… / T1, T2…)
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => addNodule('solid')}
+            className="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#18263D] hover:bg-[#213453] border border-sky-500/60 text-sky-200 flex items-center gap-1.5 transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Lity (G)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => addNodule('juxtapleural')}
+            className="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#152433] hover:bg-[#1C3044] border border-teal-500/50 text-teal-200 flex items-center gap-1.5 transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Przyopłucnowy (G)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => addNodule('part_solid')}
+            className="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#241D17] hover:bg-[#31271E] border border-orange-500/50 text-orange-200 flex items-center gap-1.5 transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Part-solid (G)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => addNodule('ggn')}
+            className="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#182130] hover:bg-[#222F44] border border-slate-500/50 text-slate-200 flex items-center gap-1.5 transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>GGN (G)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => addNodule('benign')}
+            className="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#13241D] hover:bg-[#193027] border border-emerald-600/50 text-emerald-200 flex items-center gap-1.5 transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Łagodny Kat. 1 (G)</span>
+          </button>
+          <button
+            type="button"
+            onClick={addCyst}
+            className="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#23192C] hover:bg-[#2E213A] border border-purple-500/50 text-purple-200 flex items-center gap-1.5 transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Torbiel atypowa (T)</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Active Nodules List */}
+      {state.nodules.length === 0 ? (
+        <div className="px-4 py-3.5 rounded-md bg-[#101622] border border-[#202B3F] text-xs text-slate-400">
+          Brak dodanych guzków — opis domyślny: płuca bez podejrzanych guzków (Lung-RADS 1). Kliknij
+          powyżej, aby dodać guzek G1.
+        </div>
+      ) : (
+        <div className="space-y-3.5">
+          {state.nodules.map((nodule, idx) => {
+            const code = `G${idx + 1}`;
+            const assessment = assessments[nodule.id];
+            const cat = assessment?.category || '2';
+            const mean = computeMeanDiameter(nodule.longAxisMm, nodule.shortAxisMm);
+            const solidMean = computeMeanDiameter(nodule.solidLongAxisMm, nodule.solidShortAxisMm);
+            const isResolved = nodule.resolvedInflammatory || nodule.dynamics === 'resolved';
+            const missingVol = !isResolved && !nodule.volumeMm3.trim();
+            const missingSolidVol =
+              !isResolved && nodule.type === 'part_solid' && !nodule.solidVolumeMm3.trim();
+
+            return (
+              <div
+                key={nodule.id}
+                className="rounded-md bg-[#111826] border border-[#25334C] overflow-hidden"
+              >
+                {/* Card Header */}
+                <div className="px-4 py-2.5 bg-[#151E30] border-b border-[#223047] flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <span className="font-mono font-semibold text-sm text-sky-300">{code}</span>
+                    <span className="text-[13px] font-medium text-slate-100">
+                      {NODULE_TYPE_LABELS[nodule.type]}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 text-[11px] font-mono font-semibold rounded border ${CAT_BADGE_STYLE[cat]}`}
+                    >
+                      Kat. {cat}
+                    </span>
+                    {(missingVol || missingSolidVol) && (
+                      <span className="px-2 py-0.5 text-[11px] font-semibold rounded bg-rose-950/80 border border-rose-500/70 text-rose-200 flex items-center gap-1">
+                        <AlertCircle className="w-3 h-3" />
+                        <span>Brak obj. mm³!</span>
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => removeNodule(nodule.id)}
+                    className="text-xs text-slate-400 hover:text-rose-400 flex items-center gap-1"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Usuń</span>
+                  </button>
+                </div>
+
+                {/* Card Body */}
+                <div className="p-4 space-y-3.5">
+                  {/* Row 1: Location & Series/Image & Dynamics */}
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <div className="sm:col-span-5 space-y-1">
+                      <label className="block text-xs text-slate-400">
+                        Segment płuca (np. PS1, PS5, PS10, LS8)
+                      </label>
+                      <input
+                        type="text"
+                        list="segment-presets"
+                        value={nodule.locationCode}
+                        onChange={(e) => updateNodule(nodule.id, { locationCode: e.target.value })}
+                        placeholder="np. PS6 lub LS8"
+                        className="w-full px-2.5 py-1.5 text-[13px] font-mono rounded bg-[#0B101A] border border-[#283650] text-slate-100 focus:border-sky-500 focus:outline-none"
+                      />
+                      {nodule.locationCode.trim() && (
+                        <div className="text-[11px] text-sky-400/90 truncate">
+                          -&gt; {expandLocationCode(nodule.locationCode)}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="sm:col-span-3 space-y-1">
+                      <label className="block text-xs text-slate-400">Seria / obraz</label>
+                      <input
+                        type="text"
+                        value={nodule.seriesImage}
+                        onChange={(e) => updateNodule(nodule.id, { seriesImage: e.target.value })}
+                        placeholder="np. 3/142"
+                        className="w-full px-2.5 py-1.5 text-[13px] font-mono tabular-nums rounded bg-[#0B101A] border border-[#283650] text-slate-100 focus:border-sky-500 focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-4 space-y-1">
+                      <label className="block text-xs text-slate-400">Dynamika</label>
+                      <select
+                        value={nodule.dynamics}
+                        onChange={(e) => {
+                          const val = e.target.value as NoduleDynamics;
+                          updateNodule(nodule.id, {
+                            dynamics: val,
+                            resolvedInflammatory: val === 'resolved',
+                          });
+                        }}
+                        className="w-full px-2.5 py-1.5 text-[13px] rounded bg-[#0B101A] border border-[#283650] text-slate-100 focus:border-sky-500 focus:outline-none"
+                      >
+                        <option value="baseline">Wyjściowy</option>
+                        <option value="new">Nowy</option>
+                        <option value="stable">Stabilny (bez zmian)</option>
+                        <option value="growing">Rosnący (&gt;1,5 mm / ≤12 mies.)</option>
+                        <option value="slow_growth">
+                          {nodule.type === 'ggn'
+                            ? 'Powolny wzrost (pozostaje Kat. 2)'
+                            : 'Powolny wzrost w kolejnych badaniach (-> 4B)'}
+                        </option>
+                        <option value="shrinking">Zmniejszenie wymiaru</option>
+                        <option value="resolved">Ustąpił (charakter zapalny)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Row 2: Dimensions (0.1 mm precision) & Mandatory Volume */}
+                  {!isResolved && (
+                    <div className="grid grid-cols-2 sm:grid-cols-12 gap-3 items-end">
+                      <div className="sm:col-span-3 space-y-1">
+                        <label className="block text-xs text-slate-400">
+                          {nodule.type === 'part_solid' ? 'Całość L (mm)' : 'Oś długa L (mm)'}
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={nodule.longAxisMm}
+                          onChange={(e) => updateNodule(nodule.id, { longAxisMm: e.target.value })}
+                          placeholder="np. 6,5"
+                          className="w-full px-2.5 py-1.5 text-[13px] font-mono tabular-nums rounded bg-[#0B101A] border border-[#283650] text-slate-100 focus:border-sky-500 focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-3 space-y-1">
+                        <label className="block text-xs text-slate-400">
+                          {nodule.type === 'part_solid' ? 'Całość S (mm)' : 'Oś krótka S (mm)'}
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={nodule.shortAxisMm}
+                          onChange={(e) => updateNodule(nodule.id, { shortAxisMm: e.target.value })}
+                          placeholder="np. 5,3"
+                          className="w-full px-2.5 py-1.5 text-[13px] font-mono tabular-nums rounded bg-[#0B101A] border border-[#283650] text-slate-100 focus:border-sky-500 focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2 space-y-1">
+                        <div className="text-xs text-slate-400">Śr. (0,1 mm)</div>
+                        <div className="px-2.5 py-1.5 text-[13px] font-mono tabular-nums font-semibold rounded bg-[#0D1522] border border-[#23324D] text-sky-300">
+                          {mean !== null ? `${formatMm(mean)} mm` : '—'}
+                        </div>
+                      </div>
+
+                      <div className="sm:col-span-4 space-y-1">
+                        <label
+                          className={`block text-xs font-medium ${
+                            missingVol ? 'text-rose-300' : 'text-slate-300'
+                          }`}
+                        >
+                          {nodule.type === 'part_solid'
+                            ? 'Obj. całkowita (mm³) *'
+                            : 'Objętość wolumetryczna (mm³) *'}
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={nodule.volumeMm3}
+                          onChange={(e) => updateNodule(nodule.id, { volumeMm3: e.target.value })}
+                          placeholder="wymagane, np. 124"
+                          className={`w-full px-2.5 py-1.5 text-[13px] font-mono tabular-nums rounded bg-[#0B101A] border text-slate-100 placeholder:text-slate-500 focus:outline-none ${
+                            missingVol
+                              ? 'border-rose-500/80 focus:border-rose-400'
+                              : 'border-[#283650] focus:border-sky-500'
+                          }`}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Part-solid: Separate Solid Component Row */}
+                  {!isResolved && nodule.type === 'part_solid' && (
+                    <div className="p-3 rounded bg-[#0E1522] border border-orange-500/30 space-y-3">
+                      <div className="text-xs font-semibold text-orange-300">
+                        Komponenta lita guzka częściowo litego
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-12 gap-3 items-end">
+                        <div className="sm:col-span-3 space-y-1">
+                          <label className="block text-xs text-slate-400">Komp. lita L (mm)</label>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={nodule.solidLongAxisMm}
+                            onChange={(e) =>
+                              updateNodule(nodule.id, { solidLongAxisMm: e.target.value })
+                            }
+                            placeholder="np. 4,2"
+                            className="w-full px-2.5 py-1.5 text-[13px] font-mono tabular-nums rounded bg-[#0B101A] border border-[#283650] text-slate-100 focus:border-sky-500 focus:outline-none"
+                          />
+                        </div>
+                        <div className="sm:col-span-3 space-y-1">
+                          <label className="block text-xs text-slate-400">Komp. lita S (mm)</label>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={nodule.solidShortAxisMm}
+                            onChange={(e) =>
+                              updateNodule(nodule.id, { solidShortAxisMm: e.target.value })
+                            }
+                            placeholder="np. 3,8"
+                            className="w-full px-2.5 py-1.5 text-[13px] font-mono tabular-nums rounded bg-[#0B101A] border border-[#283650] text-slate-100 focus:border-sky-500 focus:outline-none"
+                          />
+                        </div>
+                        <div className="sm:col-span-2 space-y-1">
+                          <div className="text-xs text-slate-400">Śr. lita</div>
+                          <div className="px-2.5 py-1.5 text-[13px] font-mono tabular-nums font-semibold rounded bg-[#0B101A] border border-[#23324D] text-orange-300">
+                            {solidMean !== null ? `${formatMm(solidMean)} mm` : '—'}
+                          </div>
+                        </div>
+                        <div className="sm:col-span-4 space-y-1">
+                          <label
+                            className={`block text-xs font-medium ${
+                              missingSolidVol ? 'text-rose-300' : 'text-slate-300'
+                            }`}
+                          >
+                            Obj. komp. litej (mm³) *
+                          </label>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={nodule.solidVolumeMm3}
+                            onChange={(e) =>
+                              updateNodule(nodule.id, { solidVolumeMm3: e.target.value })
+                            }
+                            placeholder="wymagane, np. 38"
+                            className={`w-full px-2.5 py-1.5 text-[13px] font-mono tabular-nums rounded bg-[#0B101A] border text-slate-100 placeholder:text-slate-500 focus:outline-none ${
+                              missingSolidVol
+                                ? 'border-rose-500/80 focus:border-rose-400'
+                                : 'border-[#283650] focus:border-sky-500'
+                            }`}
+                          />
+                        </div>
+                      </div>
+
+                      {isFollowup && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                          <div className="space-y-1">
+                            <label className="block text-xs text-slate-400">
+                              Porównanie komponenty litej
+                            </label>
+                            <select
+                              value={nodule.solidCompDynamics}
+                              onChange={(e) =>
+                                updateNodule(nodule.id, {
+                                  solidCompDynamics: e.target
+                                    .value as LungNodule['solidCompDynamics'],
+                                })
+                              }
+                              className="w-full px-2.5 py-1.5 text-xs rounded bg-[#0B101A] border border-[#283650] text-slate-100 focus:border-sky-500 focus:outline-none"
+                            >
+                              <option value="unchanged">Komponenta lita bez zmian</option>
+                              <option value="new">Nowa komponenta lita (&lt;4: 4A, ≥4: 4B)</option>
+                              <option value="growing">
+                                Wzrost komponenty litej (&lt;4: 4A, ≥4: 4B)
+                              </option>
+                            </select>
+                          </div>
+                          {nodule.solidCompDynamics === 'growing' && (
+                            <div className="space-y-1">
+                              <label className="block text-xs text-slate-400">
+                                Poprzednia śr. komp. litej (mm)
+                              </label>
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                value={nodule.solidCompPrevMm}
+                                onChange={(e) =>
+                                  updateNodule(nodule.id, { solidCompPrevMm: e.target.value })
+                                }
+                                placeholder="np. 2,5"
+                                className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded bg-[#0B101A] border border-[#283650] text-slate-100 focus:border-sky-500 focus:outline-none"
+                              />
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Type-specific morphology controls */}
+                  {!isResolved && nodule.type === 'solid' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="space-y-1">
+                        <label className="block text-xs text-slate-400">Kształt</label>
+                        <select
+                          value={nodule.shape}
+                          onChange={(e) =>
+                            updateNodule(nodule.id, {
+                              shape: e.target.value as LungNodule['shape'],
+                            })
+                          }
+                          className="w-full px-2.5 py-1.5 text-xs rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                        >
+                          <option value="okragly">Okrągły</option>
+                          <option value="owalny">Owalny</option>
+                          <option value="nieregularny">Nieregularny</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <label className="block text-xs text-slate-400">Brzegi</label>
+                        <select
+                          value={nodule.margins}
+                          onChange={(e) =>
+                            updateNodule(nodule.id, {
+                              margins: e.target.value as LungNodule['margins'],
+                            })
+                          }
+                          className="w-full px-2.5 py-1.5 text-xs rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                        >
+                          <option value="gladkie">Gładkie</option>
+                          <option value="platowate">Płatowate</option>
+                          <option value="spikularne">Spikularne (-&gt; 4X)</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <label className="block text-xs text-slate-400">Zwapnienia</label>
+                        <select
+                          value={nodule.calcification}
+                          onChange={(e) =>
+                            updateNodule(nodule.id, {
+                              calcification: e.target.value as LungNodule['calcification'],
+                            })
+                          }
+                          className="w-full px-2.5 py-1.5 text-xs rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                        >
+                          <option value="brak">Brak</option>
+                          <option value="niecharakterystyczne">Niecharakterystyczne</option>
+                        </select>
+                      </div>
+                    </div>
+                  )}
+
+                  {!isResolved && nodule.type === 'part_solid' && (
+                    <div className="max-w-xs space-y-1">
+                      <label className="block text-xs text-slate-400">Brzegi guzka</label>
+                      <select
+                        value={nodule.margins}
+                        onChange={(e) =>
+                          updateNodule(nodule.id, {
+                            margins: e.target.value as LungNodule['margins'],
+                          })
+                        }
+                        className="w-full px-2.5 py-1.5 text-xs rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                      >
+                        <option value="gladkie">Gładkie</option>
+                        <option value="platowate">Płatowate</option>
+                        <option value="spikularne">Spikularne (-&gt; 4X)</option>
+                      </select>
+                    </div>
+                  )}
+
+                  {!isResolved && nodule.type === 'ggn' && (
+                    <label className="flex items-center gap-2 cursor-pointer text-xs text-rose-200">
+                      <input
+                        type="checkbox"
+                        checked={nodule.ggnDoublingInYear}
+                        onChange={(e) =>
+                          updateNodule(nodule.id, { ggnDoublingInYear: e.target.checked })
+                        }
+                        className="accent-rose-500"
+                      />
+                      <span>Podwojenie wymiaru w ciągu roku (-&gt; Kat. 4X)</span>
+                    </label>
+                  )}
+
+                  {!isResolved && nodule.type === 'juxtapleural' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="space-y-1">
+                        <label className="block text-xs text-slate-400">Położenie</label>
+                        <select
+                          value={nodule.juxtaPosition}
+                          onChange={(e) =>
+                            updateNodule(nodule.id, {
+                              juxtaPosition: e.target.value as LungNodule['juxtaPosition'],
+                            })
+                          }
+                          className="w-full px-2.5 py-1.5 text-xs rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                        >
+                          <option value="przy_szczelinie">Przy szczelinie</option>
+                          <option value="oplucna_zebrowa">Przy opłucnej żebrowej</option>
+                          <option value="oplucna_srodpiersiowa">Przy opłucnej śródpiersiowej</option>
+                          <option value="oplucna_przeponowa">Przy opłucnej przeponowej</option>
+                        </select>
+                      </div>
+                      {nodule.juxtaPosition === 'przy_szczelinie' && (
+                        <div className="space-y-1">
+                          <label className="block text-xs text-slate-400">
+                            Szczegół szczeliny
+                          </label>
+                          <input
+                            type="text"
+                            value={nodule.juxtaFissureDetail}
+                            onChange={(e) =>
+                              updateNodule(nodule.id, { juxtaFissureDetail: e.target.value })
+                            }
+                            placeholder="np. skośnej lewej / poziomej"
+                            className="w-full px-2.5 py-1.5 text-xs rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                          />
+                        </div>
+                      )}
+                      <div className="space-y-1">
+                        <label className="block text-xs text-slate-400">Kształt</label>
+                        <select
+                          value={nodule.juxtaShape}
+                          onChange={(e) =>
+                            updateNodule(nodule.id, {
+                              juxtaShape: e.target.value as LungNodule['juxtaShape'],
+                            })
+                          }
+                          className="w-full px-2.5 py-1.5 text-xs rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                        >
+                          <option value="owalny">Owalny (gładki)</option>
+                          <option value="soczewkowaty">Soczewkowaty (gładki)</option>
+                          <option value="trojkatny">Trójkątny (gładki)</option>
+                        </select>
+                      </div>
+                    </div>
+                  )}
+
+                  {!isResolved && nodule.type === 'benign' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="space-y-1">
+                        <label className="block text-xs text-slate-400">Cecha łagodna</label>
+                        <select
+                          value={nodule.benignFeature}
+                          onChange={(e) =>
+                            updateNodule(nodule.id, {
+                              benignFeature: e.target.value as LungNodule['benignFeature'],
+                            })
+                          }
+                          className="w-full px-2.5 py-1.5 text-xs rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                        >
+                          <option value="zwapnienie_calkowite">Zwapnienie całkowite</option>
+                          <option value="zwapnienie_centralne">Zwapnienie centralne</option>
+                          <option value="zwapnienie_warstwowe">Zwapnienie warstwowe</option>
+                          <option value="zwapnienie_popcorn">Zwapnienie typu popcorn</option>
+                          <option value="tluszcz">Zawartość tłuszczu (HU)</option>
+                        </select>
+                      </div>
+                      {nodule.benignFeature === 'tluszcz' && (
+                        <div className="space-y-1">
+                          <label className="block text-xs text-slate-400">Gęstość (HU)</label>
+                          <input
+                            type="text"
+                            value={nodule.benignFatHu}
+                            onChange={(e) =>
+                              updateNodule(nodule.id, { benignFatHu: e.target.value })
+                            }
+                            placeholder="np. -65"
+                            className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                          />
+                        </div>
+                      )}
+                      <div className="space-y-1">
+                        <label className="block text-xs text-slate-400">Rozpoznanie typowe</label>
+                        <select
+                          value={nodule.benignDiagnosis}
+                          onChange={(e) =>
+                            updateNodule(nodule.id, {
+                              benignDiagnosis: e.target.value as 'ziarniniak' | 'hamartoma',
+                            })
+                          }
+                          className="w-full px-2.5 py-1.5 text-xs rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                        >
+                          <option value="ziarniniak">Ziarniniak (Kat. 1)</option>
+                          <option value="hamartoma">Hamartoma (Kat. 1)</option>
+                        </select>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Template 2 Follow-up Comparison Section */}
+                  {isFollowup && (
+                    <div className="pt-3 border-t border-[#202C42] space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-sky-300">
+                          Porównanie w Szablonie 2
+                        </span>
+                        <label className="flex items-center gap-1.5 text-xs text-emerald-300 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={nodule.resolvedInflammatory}
+                            onChange={(e) =>
+                              updateNodule(nodule.id, {
+                                resolvedInflammatory: e.target.checked,
+                                dynamics: e.target.checked ? 'resolved' : 'stable',
+                              })
+                            }
+                            className="accent-emerald-500"
+                          />
+                          <span>Ustąpił (charakter zapalny)</span>
+                        </label>
+                      </div>
+
+                      {!isResolved && (
+                        <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
+                          <div className="space-y-1">
+                            <label className="block text-[11px] text-slate-400">Poprz. śr. (mm)</label>
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              value={nodule.prevMeanMm}
+                              onChange={(e) =>
+                                updateNodule(nodule.id, { prevMeanMm: e.target.value })
+                              }
+                              placeholder="mm"
+                              className="w-full px-2 py-1 text-xs font-mono tabular-nums rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="block text-[11px] text-slate-400">Wyjśc. śr. (mm)</label>
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              value={nodule.baselineMeanMm}
+                              onChange={(e) =>
+                                updateNodule(nodule.id, { baselineMeanMm: e.target.value })
+                              }
+                              placeholder="mm"
+                              className="w-full px-2 py-1 text-xs font-mono tabular-nums rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="block text-[11px] text-slate-400">Odstęp (mies.)</label>
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              value={nodule.intervalMonths}
+                              onChange={(e) =>
+                                updateNodule(nodule.id, { intervalMonths: e.target.value })
+                              }
+                              placeholder="np. 6"
+                              className="w-full px-2 py-1 text-xs font-mono tabular-nums rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="block text-[11px] text-slate-400">Zm. obj. (%)</label>
+                            <input
+                              type="text"
+                              value={nodule.volumeChangePct}
+                              onChange={(e) =>
+                                updateNodule(nodule.id, { volumeChangePct: e.target.value })
+                              }
+                              placeholder="np. +18"
+                              className="w-full px-2 py-1 text-xs font-mono tabular-nums rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="block text-[11px] text-slate-400">VDT (dni)</label>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              value={nodule.vdtDays}
+                              onChange={(e) =>
+                                updateNodule(nodule.id, { vdtDays: e.target.value })
+                              }
+                              placeholder="np. 320"
+                              className="w-full px-2 py-1 text-xs font-mono tabular-nums rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="block text-[11px] text-slate-400">Poprz. kat.</label>
+                            <select
+                              value={nodule.prevCategory}
+                              onChange={(e) =>
+                                updateNodule(nodule.id, {
+                                  prevCategory: e.target.value as LungRadsCategory | '',
+                                })
+                              }
+                              className="w-full px-2 py-1 text-xs font-mono rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                            >
+                              <option value="">—</option>
+                              <option value="2">2</option>
+                              <option value="3">3</option>
+                              <option value="4A">4A</option>
+                              <option value="4B">4B</option>
+                              <option value="4X">4X</option>
+                            </select>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Rule rationale line */}
+                  {assessment && (
+                    <div className="text-[11px] text-slate-400 pt-1">
+                      Reguła v2022: <span className="text-slate-300">{assessment.reason}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Template 2 Resolved Summary Field */}
+      {isFollowup && (
+        <div className="space-y-1">
+          <label className="block text-xs font-medium text-slate-300">
+            Zmiany, które ustąpiły (opcjonalny opis dodatkowy dla Szablonu 2)
+          </label>
+          <input
+            type="text"
+            value={state.resolvedSummary}
+            onChange={(e) =>
+              onChangeState((prev) => ({ ...prev, resolvedSummary: e.target.value }))
+            }
+            placeholder="np. drobny guzek G2 z poprzedniego badania w PS10 uległ całkowitej regresji"
+            className="w-full px-3 py-2 text-[13px] rounded-md bg-[#0D131F] border border-[#25334C] text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+          />
+        </div>
+      )}
+
+      {/* Atypical Cysts (T1, T2...) */}
+      {state.cysts.length > 0 && (
+        <div className="space-y-3 pt-2">
+          <div className="text-xs font-semibold text-purple-300">
+            Torbiele atypowe płuc (T1, T2…)
+          </div>
+          {state.cysts.map((cyst, idx) => {
+            const code = `T${idx + 1}`;
+            const assessment = assessments[cyst.id];
+            const cat = assessment?.category || '4A';
+
+            return (
+              <div
+                key={cyst.id}
+                className="rounded-md bg-[#111826] border border-purple-500/40 overflow-hidden"
+              >
+                <div className="px-4 py-2 bg-[#1A182B] border-b border-purple-500/30 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-semibold text-sm text-purple-300">{code}</span>
+                    <span className="text-[13px] text-slate-100">Torbiel atypowa</span>
+                    <span
+                      className={`px-2 py-0.5 text-[11px] font-mono font-semibold rounded border ${CAT_BADGE_STYLE[cat]}`}
+                    >
+                      Kat. {cat}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => removeCyst(cyst.id)}
+                    className="text-xs text-slate-400 hover:text-rose-400 flex items-center gap-1"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Usuń</span>
+                  </button>
+                </div>
+
+                <div className="p-4 space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                    <div className="space-y-1">
+                      <label className="block text-xs text-slate-400">Segment (np. PS2, LS8)</label>
+                      <input
+                        type="text"
+                        list="segment-presets"
+                        value={cyst.locationCode}
+                        onChange={(e) => updateCyst(cyst.id, { locationCode: e.target.value })}
+                        placeholder="np. PS2"
+                        className="w-full px-2.5 py-1.5 text-xs font-mono rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                      />
+                      {cyst.locationCode.trim() && (
+                        <div className="text-[11px] text-sky-400/90 truncate">
+                          -&gt; {expandLocationCode(cyst.locationCode)}
+                        </div>
+                      )}
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-xs text-slate-400">Seria / obraz</label>
+                      <input
+                        type="text"
+                        value={cyst.seriesImage}
+                        onChange={(e) => updateCyst(cyst.id, { seriesImage: e.target.value })}
+                        placeholder="np. 3/88"
+                        className="w-full px-2.5 py-1.5 text-xs font-mono rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-xs text-slate-400">Śr. torbieli (mm)</label>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={cyst.diameterMm}
+                        onChange={(e) => updateCyst(cyst.id, { diameterMm: e.target.value })}
+                        placeholder="np. 14,0"
+                        className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-xs text-slate-400">Morfologia</label>
+                      <select
+                        value={cyst.morphology}
+                        onChange={(e) =>
+                          updateCyst(cyst.id, {
+                            morphology: e.target.value as AtypicalCyst['morphology'],
+                          })
+                        }
+                        className="w-full px-2.5 py-1.5 text-xs rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                      >
+                        <option value="gruboscienna">Grubościenna (≥2 mm)</option>
+                        <option value="wielokomorowa">Wielokomorowa</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                    {cyst.morphology === 'gruboscienna' && (
+                      <>
+                        <div className="space-y-1">
+                          <label className="block text-xs text-slate-400">Grubość ściany (mm)</label>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={cyst.wallThicknessMm}
+                            onChange={(e) =>
+                              updateCyst(cyst.id, { wallThicknessMm: e.target.value })
+                            }
+                            placeholder="≥2,0"
+                            className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block text-xs text-slate-400">Typ pogrubienia</label>
+                          <select
+                            value={cyst.wallType}
+                            onChange={(e) =>
+                              updateCyst(cyst.id, {
+                                wallType: e.target.value as AtypicalCyst['wallType'],
+                              })
+                            }
+                            className="w-full px-2.5 py-1.5 text-xs rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                          >
+                            <option value="jednolite">Jednolite</option>
+                            <option value="asymetryczne">Asymetryczne</option>
+                            <option value="guzkowe">Guzkowe</option>
+                          </select>
+                        </div>
+                      </>
+                    )}
+                    <div className="space-y-1">
+                      <label className="block text-xs text-slate-400">Guzek przyścienny</label>
+                      <select
+                        value={cyst.muralNodule}
+                        onChange={(e) =>
+                          updateCyst(cyst.id, {
+                            muralNodule: e.target.value as AtypicalCyst['muralNodule'],
+                          })
+                        }
+                        className="w-full px-2.5 py-1.5 text-xs rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                      >
+                        <option value="brak">Brak</option>
+                        <option value="lity">Lity</option>
+                        <option value="part_solid">Częściowo lity</option>
+                        <option value="ggn">GGN</option>
+                      </select>
+                    </div>
+                    {cyst.muralNodule !== 'brak' && (
+                      <div className="space-y-1">
+                        <label className="block text-xs text-slate-400">Śr. guzka (mm)</label>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={cyst.muralNoduleMm}
+                          onChange={(e) => updateCyst(cyst.id, { muralNoduleMm: e.target.value })}
+                          placeholder="np. 5,0"
+                          className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="sm:col-span-2 space-y-1">
+                      <label className="block text-xs text-slate-400">Dynamika torbieli</label>
+                      <select
+                        value={cyst.dynamics}
+                        onChange={(e) =>
+                          updateCyst(cyst.id, {
+                            dynamics: e.target.value as AtypicalCyst['dynamics'],
+                          })
+                        }
+                        className="w-full px-2.5 py-1.5 text-xs rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                      >
+                        <option value="baseline">Wyjściowa (-&gt; 4A)</option>
+                        <option value="new">Nowa (-&gt; 4A)</option>
+                        <option value="stable">Stabilna</option>
+                        <option value="stable_3m">
+                          Stabilna Kat. 4A po ≥3 mies. (stepped management -&gt; Kat. 3)
+                        </option>
+                        <option value="growth">Wzrost wymiaru (-&gt; 4B)</option>
+                        <option value="wall_thickening">Pogrubienie ściany (-&gt; 4B)</option>
+                        <option value="more_septa">Przybytek przegród (-&gt; 4B)</option>
+                        <option value="new_opacity">Nowe zagęszczenie / guzek (-&gt; 4B)</option>
+                        <option value="resolved">Ustąpiła (-&gt; Kat. 1)</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-xs text-slate-400">Odstęp (mies.)</label>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={cyst.intervalMonths}
+                        onChange={(e) => updateCyst(cyst.id, { intervalMonths: e.target.value })}
+                        placeholder="np. 3"
+                        className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                      />
+                    </div>
+                  </div>
+                  {assessment && (
+                    <div className="text-[11px] text-slate-400">
+                      Reguła v2022: <span className="text-slate-300">{assessment.reason}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Thin-walled cysts checkbox + Emphysema */}
+      <div className="p-4 rounded-md bg-[#111724] border border-[#222E44] space-y-4">
+        <label className="flex items-start gap-2.5 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={state.thinWalledCysts}
+            onChange={(e) =>
+              onChangeState((prev) => ({ ...prev, thinWalledCysts: e.target.checked }))
+            }
+            className="mt-0.5 accent-sky-500"
+          />
+          <span className="text-[13px] text-slate-200">
+            Torbiele cienkościenne (ściana &lt;2 mm), jednokomorowe — bez kategorii Lung-RADS
+          </span>
+        </label>
+
+        <div className="pt-3 border-t border-[#1E2A3F] space-y-2">
+          <div className="text-xs font-semibold text-slate-300">Rozedma płuc</div>
+          <div className="grid grid-cols-3 gap-2">
+            {(
+              [
+                { id: 'none', label: 'Brak' },
+                { id: 'mild', label: 'Łagodna (bez S)' },
+                { id: 'moderate_severe', label: 'Umiarkowana / ciężka -> S' },
+              ] as Array<{ id: EmphysemaGrade; label: string }>
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onChangeState((prev) => ({ ...prev, emphysema: opt.id }))}
+                className={`px-3 py-2 rounded-md border text-xs font-medium transition-colors ${
+                  state.emphysema === opt.id
+                    ? opt.id === 'moderate_severe'
+                      ? 'bg-amber-950/50 border-amber-500 text-amber-200'
+                      : 'bg-[#192A44] border-sky-500 text-sky-200'
+                    : 'bg-[#0D131F] border-[#24314A] text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Module Z: Inflammatory / Infectious Findings */}
+      <div className="p-4 rounded-md bg-[#111724] border border-[#222E44] space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-[13px] font-semibold text-slate-200">
+              Moduł Z — Zmiany o charakterze zapalnym / infekcyjnym
+            </h3>
+            <p className="text-xs text-slate-400">
+              Aktywne zmiany zapalne kwalifikują do Kat. 0 (kontrola 1–3 mies.) lub drzewo w pąkach
+              bez cech nowotworu -&gt; Kat. 2
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              { id: 'consolidation', label: '+ Konsolidacja (Kat. 0)' },
+              { id: 'multiple_new_nodules', label: '+ Liczne >6 nowych guzków (Kat. 0)' },
+              {
+                id: 'new_large_short_interval',
+                label: '+ Nowy duży guzek w krótkim odstępie (Kat. 0)',
+              },
+              { id: 'tree_in_bud_kat0', label: '+ Drzewo w pąkach zapalne (Kat. 0)' },
+              { id: 'tree_in_bud_kat2', label: '+ Drzewo w pąkach bez nowotworu (Kat. 2)' },
+            ] as Array<{ id: InflammationType; label: string }>
+          ).map((btn) => (
+            <button
+              key={btn.id}
+              type="button"
+              onClick={() => addInflammatory(btn.id)}
+              className={`px-2.5 py-1.5 rounded text-xs font-medium border transition-colors ${
+                btn.id === 'tree_in_bud_kat2'
+                  ? 'bg-[#132229] hover:bg-[#192D36] border-teal-600/50 text-teal-200'
+                  : 'bg-[#1D1829] hover:bg-[#272038] border-violet-500/50 text-violet-200'
+              }`}
+            >
+              {btn.label}
+            </button>
+          ))}
+        </div>
+
+        {state.inflammatory.length > 0 && (
+          <div className="space-y-2 pt-1">
+            {state.inflammatory.map((inf, idx) => {
+              const cat = assessments[inf.id]?.category || '0';
+              return (
+                <div
+                  key={inf.id}
+                  className="p-3 rounded bg-[#0D1320] border border-[#25334C] space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="font-mono font-semibold text-violet-300">Z{idx + 1}</span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded border font-mono text-[11px] ${CAT_BADGE_STYLE[cat]}`}
+                      >
+                        Kat. {cat}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeInflammatory(inf.id)}
+                      className="text-xs text-slate-400 hover:text-rose-400"
+                    >
+                      Usuń
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input
+                      type="text"
+                      list="segment-presets"
+                      value={inf.locationCode}
+                      onChange={(e) => updateInflammatory(inf.id, { locationCode: e.target.value })}
+                      placeholder="Segment (np. PS8, LS6)"
+                      className="px-2.5 py-1.5 text-xs font-mono rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                    />
+                    <input
+                      type="text"
+                      value={inf.description}
+                      onChange={(e) => updateInflammatory(inf.id, { description: e.target.value })}
+                      placeholder="Dodatkowy opis (opcjonalnie)"
+                      className="sm:col-span-2 px-2.5 py-1.5 text-xs rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Editable Catalog & Contextual Notes */}
+      <CatalogPicker
+        section="lungs"
+        title="Dodatkowe zmiany miąższu płucnego"
+        catalog={catalog}
+        selectedIds={state.selectedCatalogIds}
+        onToggleItem={onToggleCatalogItem}
+        onUpdateCatalog={onUpdateCatalog}
+        noteValue={state.sectionNotes.lungs}
+        onNoteChange={(val) =>
+          onChangeState((prev) => ({
+            ...prev,
+            sectionNotes: { ...prev.sectionNotes, lungs: val },
+          }))
+        }
+        notePlaceholder="np. głównie w płatach górnych, środkowozrazikowa (wplecie się w opis rozedmy)"
+      />
+    </div>
+  );
+}

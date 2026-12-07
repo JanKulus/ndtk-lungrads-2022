@@ -1,0 +1,8 @@
+{
+  "name": "NDTK Lung-RADS v2022 — Kreator opisów NFZ/SIMP",
+  "description": "Samodzielna aplikacja radiologiczna do tworzenia ustrukturyzowanych opisów niskodawkowej TK klatki piersiowej (NDTK) zgodnie z klasyfikacją ACR Lung-RADS v2022 i programem przesiewowym NFZ/SIMP.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
