@@ -150,6 +150,19 @@ export function evaluateSingleNodule(nodule: LungNodule, index: number): EntityA
   const missingVolume = !nodule.volumeMm3.trim();
   const missingSolidVolume = nodule.type === 'part_solid' && !nodule.solidVolumeMm3.trim();
 
+  // If imported from a prior report and new measurements have not been entered yet,
+  // hold the previous category provisionally instead of falsely dropping to Kat. 2 (0 mm).
+  if (nodule.importedFromPrior && mean === null && nodule.prevCategory) {
+    return {
+      code,
+      entityId: nodule.id,
+      category: nodule.prevCategory,
+      reason: `Wczytano z poprzedniego badania (poprzednio śr. ${nodule.prevMeanMm || '?'} mm, Kat. ${nodule.prevCategory}) — wpisz nowe wymiary lub kliknij „Stabilny”.`,
+      missingVolume,
+      missingSolidVolume,
+    };
+  }
+
   // Check if auto-growing from prevMeanMm in follow-up (> 1.5 mm within <= 12m)
   let effectiveDynamics = nodule.dynamics;
   const prevMean = parseDecimal(nodule.prevMeanMm);
@@ -886,5 +899,7 @@ export function createInitialReportState(): ReportState {
       bones: '',
       abdomen: '',
     },
+    priorKnownSIds: [],
+    priorImportSummary: null,
   };
 }

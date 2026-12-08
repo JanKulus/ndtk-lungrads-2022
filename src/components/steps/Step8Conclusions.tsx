@@ -113,40 +113,50 @@ export function Step8Conclusions({ state, evaluation, onChangeState }: Step8Conc
           </div>
         ) : (
           <div className="space-y-2">
-            {evaluation.sFindings.map((item) => (
-              <div
-                key={item.id}
-                className={`p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                  item.excludedAsKnownStable
-                    ? 'glass-subcard opacity-70'
-                    : 'bg-amber-500/10 border-amber-500/40'
-                }`}
-              >
-                <div className="space-y-0.5">
-                  <div className="text-[13px] font-medium text-slate-900 dark:text-slate-100">
-                    <span className="text-xs text-slate-500 dark:text-slate-400 mr-1.5">
-                      {item.sourceSection} ·
-                    </span>
-                    <span className={item.excludedAsKnownStable ? 'line-through text-slate-400' : ''}>
-                      {item.label}
-                    </span>
+            {evaluation.sFindings.map((item) => {
+              const isFromPrior = state.priorKnownSIds.includes(item.id);
+              return (
+                <div
+                  key={item.id}
+                  className={`p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                    item.excludedAsKnownStable
+                      ? 'glass-subcard opacity-75'
+                      : 'bg-amber-500/10 border-amber-500/40'
+                  }`}
+                >
+                  <div className="space-y-0.5">
+                    <div className="text-[13px] font-medium text-slate-900 dark:text-slate-100 flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs text-slate-500 dark:text-slate-400">
+                        {item.sourceSection} ·
+                      </span>
+                      <span
+                        className={item.excludedAsKnownStable ? 'line-through text-slate-400' : ''}
+                      >
+                        {item.label}
+                      </span>
+                      {isFromPrior && (
+                        <span className="text-[10.5px] font-medium px-2 py-0.5 rounded-full bg-sky-500/12 border border-sky-500/35 text-sky-700 dark:text-sky-300">
+                          Z poprzedniego badania
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs text-slate-600 dark:text-slate-400">
+                      Zalecenie: {item.recommendation}
+                    </div>
                   </div>
-                  <div className="text-xs text-slate-600 dark:text-slate-400">
-                    Zalecenie: {item.recommendation}
-                  </div>
-                </div>
 
-                <label className="flex items-center gap-2 shrink-0 cursor-pointer text-xs text-slate-800 dark:text-slate-200 glass-btn px-3 py-1.5 rounded-xl">
-                  <input
-                    type="checkbox"
-                    checked={item.excludedAsKnownStable}
-                    onChange={() => toggleExcludedS(item.id)}
-                    className="accent-sky-500"
-                  />
-                  <span className="whitespace-nowrap">Znane/stabilne — bez S</span>
-                </label>
-              </div>
-            ))}
+                  <label className="flex items-center gap-2 shrink-0 cursor-pointer text-xs text-slate-800 dark:text-slate-200 glass-btn px-3 py-1.5 rounded-xl">
+                    <input
+                      type="checkbox"
+                      checked={item.excludedAsKnownStable}
+                      onChange={() => toggleExcludedS(item.id)}
+                      className="accent-sky-500"
+                    />
+                    <span className="whitespace-nowrap">Znane/stabilne — bez S</span>
+                  </label>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

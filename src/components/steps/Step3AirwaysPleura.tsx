@@ -113,6 +113,39 @@ export function Step3AirwaysPleura({
                     </button>
                   </div>
 
+                  {airway.importedFromPrior && (
+                    <div className="px-3 py-2 rounded-xl bg-sky-500/10 border border-sky-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="text-slate-700 dark:text-slate-200">
+                        <strong className="text-sky-700 dark:text-sky-300">Z poprzedniego:</strong>{' '}
+                        {airway.prevSizeMm ? `${airway.prevSizeMm} mm` : 'zmiana wewnątrzoskrzelowa'}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => updateAirway(airway.id, { dynamics: 'persistent_3m' })}
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                            airway.dynamics === 'persistent_3m'
+                              ? 'bg-rose-500/15 border border-rose-500/50 text-rose-700 dark:text-rose-200'
+                              : 'glass-btn'
+                          }`}
+                        >
+                          Utrzymuje się (-&gt; 4B)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateAirway(airway.id, { dynamics: 'resolved' })}
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                            airway.dynamics === 'resolved'
+                              ? 'bg-emerald-500/15 border border-emerald-500/50 text-emerald-700 dark:text-emerald-200'
+                              : 'glass-btn'
+                          }`}
+                        >
+                          Ustąpiła
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                     <div className="space-y-1">
                       <label className="block text-xs text-slate-500 dark:text-slate-400">

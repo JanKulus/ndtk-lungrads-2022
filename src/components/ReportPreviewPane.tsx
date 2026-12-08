@@ -352,11 +352,11 @@ export function ReportPreviewPane({
               <button
                 type="button"
                 onClick={() => setIsFullscreen(true)}
-                title="Powiększ podgląd opisu na całą stronę"
-                className="glass-btn px-2.5 py-1 text-xs font-medium rounded-full text-sky-700 dark:text-sky-300 flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+                title="Powiększ podgląd opisu na cały ekran"
+                aria-label="Powiększ podgląd opisu na cały ekran"
+                className="glass-btn p-1.5 rounded-full text-sky-700 dark:text-sky-300 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
               >
-                <Maximize2 className="w-3 h-3" />
-                <span>Na całą stronę</span>
+                <Maximize2 className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
@@ -518,10 +518,12 @@ export function ReportPreviewPane({
               <button
                 type="button"
                 onClick={() => setIsFullscreen(false)}
-                className="glass-btn px-3 py-1.5 text-xs font-medium rounded-full text-slate-700 dark:text-slate-200 flex items-center gap-1.5 whitespace-nowrap"
+                title="Zmniejsz podgląd (Esc)"
+                aria-label="Zmniejsz podgląd (Esc)"
+                className="glass-btn px-2.5 py-1.5 text-xs font-medium rounded-full text-slate-700 dark:text-slate-200 flex items-center gap-1 whitespace-nowrap"
               >
                 <Minimize2 className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-                <span>Zmniejsz (Esc)</span>
+                <span>Esc</span>
               </button>
             </div>
           </div>

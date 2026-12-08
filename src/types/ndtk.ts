@@ -112,6 +112,14 @@ export interface LungNodule {
   prevCategory: LungRadsCategory | '';
   resolvedInflammatory: boolean;
   customNote: string;
+  // Prior-report import reference snapshot
+  importedFromPrior?: boolean;
+  prevLongAxisMm?: string;
+  prevShortAxisMm?: string;
+  prevVolumeMm3?: string;
+  prevSolidLongAxisMm?: string;
+  prevSolidShortAxisMm?: string;
+  prevSolidVolumeMm3?: string;
 }
 
 export type CystWallType = 'jednolite' | 'asymetryczne' | 'guzkowe';
@@ -142,6 +150,9 @@ export interface AtypicalCyst {
   prevCategory: LungRadsCategory | '';
   intervalMonths: string;
   customNote: string;
+  importedFromPrior?: boolean;
+  prevDiameterMm?: string;
+  prevWallThicknessMm?: string;
 }
 
 export type EmphysemaGrade = 'none' | 'mild' | 'moderate_severe';
@@ -179,6 +190,8 @@ export interface AirwayNodule {
   containsAirSecretion: boolean;
   dynamics: AirwayDynamics;
   customNote: string;
+  importedFromPrior?: boolean;
+  prevSizeMm?: string;
 }
 
 export type PleuralEffusionGrade = 'none' | 'trace_small' | 'moderate_large';
@@ -275,6 +288,21 @@ export interface ReportState {
   // Catalog selections & contextual notes across sections 2-7
   selectedCatalogIds: string[];
   sectionNotes: SectionNotes;
+  // Prior-report import metadata
+  priorKnownSIds: string[];
+  priorImportSummary: PriorImportSummary | null;
+}
+
+export interface PriorImportSummary {
+  previousCategory: LungRadsCategory | '';
+  noduleCount: number;
+  cystCount: number;
+  airwayCount: number;
+  knownSCount: number;
+  knownSLabels: string[];
+  detectedDateIso: string;
+  baselineDateIso: string;
+  notes: string[];
 }
 
 export interface ModifierSFinding {

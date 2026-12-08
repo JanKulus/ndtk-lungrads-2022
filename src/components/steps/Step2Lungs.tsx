@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Check, Plus, Trash2 } from 'lucide-react';
 import { LOBE_SEGMENT_PRESETS, toRoman } from '../../data/defaultCatalog';
-import { computeMeanDiameter, formatMm } from '../../engine/lungRads2022';
+import { computeMeanDiameter, formatMm, parseDecimal } from '../../engine/lungRads2022';
+import { recalculateNoduleMetrics } from '../../engine/priorReportParser';
 import {
   AtypicalCyst,
   CatalogItem,
@@ -181,10 +182,60 @@ export function Step2Lungs({
     }));
   };
 
-  const updateNodule = (id: string, patch: Partial<LungNodule>) => {
+  const updateNodule = (
+    id: string,
+    patch: Partial<LungNodule>,
+    options?: { recalcFollowup?: boolean; autoDynamics?: boolean }
+  ) => {
     onChangeState((prev) => ({
       ...prev,
-      nodules: prev.nodules.map((n) => (n.id === id ? { ...n, ...patch } : n)),
+      nodules: prev.nodules.map((n) => {
+        if (n.id !== id) return n;
+        const merged = { ...n, ...patch };
+        if (options?.recalcFollowup && prev.technique.templateMode === 'followup') {
+          return recalculateNoduleMetrics(merged, prev.technique.previousExamDate, {
+            syncInterval: false,
+            autoDynamics: options.autoDynamics ?? true,
+          });
+        }
+        return merged;
+      }),
+    }));
+  };
+
+  const applyStableFromPrior = (nodule: LungNodule) => {
+    onChangeState((prev) => ({
+      ...prev,
+      nodules: prev.nodules.map((n) => {
+        if (n.id !== nodule.id) return n;
+        const stableNodule: LungNodule = {
+          ...n,
+          longAxisMm: n.prevLongAxisMm || n.prevMeanMm || n.longAxisMm,
+          shortAxisMm: n.prevShortAxisMm || n.prevMeanMm || n.shortAxisMm,
+          volumeMm3: n.prevVolumeMm3 || n.volumeMm3,
+          solidLongAxisMm:
+            n.type === 'part_solid'
+              ? n.prevSolidLongAxisMm || n.solidCompPrevMm || n.solidLongAxisMm
+              : n.solidLongAxisMm,
+          solidShortAxisMm:
+            n.type === 'part_solid'
+              ? n.prevSolidShortAxisMm || n.solidCompPrevMm || n.solidShortAxisMm
+              : n.solidShortAxisMm,
+          solidVolumeMm3:
+            n.type === 'part_solid'
+              ? n.prevSolidVolumeMm3 || n.solidVolumeMm3
+              : n.solidVolumeMm3,
+          dynamics: 'stable',
+          solidCompDynamics: 'unchanged',
+          resolvedInflammatory: false,
+          volumeChangePct: n.prevVolumeMm3 ? '0' : n.volumeChangePct,
+          vdtDays: '',
+        };
+        return recalculateNoduleMetrics(stableNodule, prev.technique.previousExamDate, {
+          syncInterval: false,
+          autoDynamics: false,
+        });
+      }),
     }));
   };
 
@@ -354,6 +405,50 @@ export function Step2Lungs({
 
                 {/* Card Body */}
                 <div className="p-4 space-y-3.5">
+                  {/* Prior-Report Reference Strip (when imported from previous RIS report) */}
+                  {nodule.importedFromPrior && (
+                    <div className="px-3 py-2.5 rounded-xl bg-sky-500/10 border border-sky-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="text-slate-700 dark:text-slate-200 leading-snug">
+                        <strong className="text-sky-700 dark:text-sky-300">Poprzednio:</strong>{' '}
+                        {nodule.prevLongAxisMm && nodule.prevShortAxisMm
+                          ? `${nodule.prevLongAxisMm} × ${nodule.prevShortAxisMm} mm`
+                          : ''}
+                        {nodule.prevMeanMm ? ` (śr. ${nodule.prevMeanMm} mm)` : ''}
+                        {nodule.prevVolumeMm3 ? ` · obj. ${nodule.prevVolumeMm3} mm³` : ''}
+                        {nodule.type === 'part_solid' && nodule.solidCompPrevMm
+                          ? ` · komp. lita ${nodule.solidCompPrevMm} mm`
+                          : ''}
+                        {nodule.prevCategory ? ` · Kat. ${nodule.prevCategory}` : ''}
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => applyStableFromPrior(nodule)}
+                          className="px-2.5 py-1 rounded-full text-[11px] font-semibold glass-btn-active flex items-center gap-1"
+                        >
+                          <Check className="w-3 h-3" />
+                          <span>Stabilny (jak poprzednio)</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateNodule(nodule.id, {
+                              dynamics: 'resolved',
+                              resolvedInflammatory: true,
+                            })
+                          }
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-medium ${
+                            isResolved
+                              ? 'bg-emerald-500/15 border border-emerald-500/50 text-emerald-700 dark:text-emerald-200'
+                              : 'glass-btn text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          Ustąpił
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   {/* Row 1: Location & Series/Image & Dynamics */}
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                     <div className="sm:col-span-5 space-y-1">
@@ -410,62 +505,102 @@ export function Step2Lungs({
                   </div>
 
                   {/* Row 2: Dimensions (0.1 mm precision) & Volume */}
-                  {!isResolved && (
-                    <div className="grid grid-cols-2 sm:grid-cols-12 gap-3 items-end">
-                      <div className="sm:col-span-3 space-y-1">
-                        <label className="block text-xs text-slate-500 dark:text-slate-400">
-                          {nodule.type === 'part_solid' ? 'Całość L (mm)' : 'Oś długa L (mm)'}
-                        </label>
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          value={nodule.longAxisMm}
-                          onChange={(e) => updateNodule(nodule.id, { longAxisMm: e.target.value })}
-                          placeholder="np. 6,5"
-                          className="w-full px-2.5 py-1.5 text-[13px] font-mono tabular-nums rounded-lg glass-input"
-                        />
-                      </div>
+                  {!isResolved && (() => {
+                    const prevMeanVal = parseDecimal(nodule.prevMeanMm);
+                    const deltaMm =
+                      mean !== null && prevMeanVal !== null
+                        ? Math.round((mean - prevMeanVal) * 10) / 10
+                        : null;
+                    return (
+                      <div className="grid grid-cols-2 sm:grid-cols-12 gap-3 items-end">
+                        <div className="sm:col-span-3 space-y-1">
+                          <label className="block text-xs text-slate-500 dark:text-slate-400">
+                            {nodule.type === 'part_solid' ? 'Całość L (mm)' : 'Oś długa L (mm)'}
+                          </label>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={nodule.longAxisMm}
+                            onChange={(e) =>
+                              updateNodule(
+                                nodule.id,
+                                { longAxisMm: e.target.value },
+                                { recalcFollowup: true }
+                              )
+                            }
+                            placeholder={nodule.prevLongAxisMm ? `poprz. ${nodule.prevLongAxisMm}` : 'np. 6,5'}
+                            className="w-full px-2.5 py-1.5 text-[13px] font-mono tabular-nums rounded-lg glass-input"
+                          />
+                        </div>
 
-                      <div className="sm:col-span-3 space-y-1">
-                        <label className="block text-xs text-slate-500 dark:text-slate-400">
-                          {nodule.type === 'part_solid' ? 'Całość S (mm)' : 'Oś krótka S (mm)'}
-                        </label>
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          value={nodule.shortAxisMm}
-                          onChange={(e) => updateNodule(nodule.id, { shortAxisMm: e.target.value })}
-                          placeholder="np. 5,3"
-                          className="w-full px-2.5 py-1.5 text-[13px] font-mono tabular-nums rounded-lg glass-input"
-                        />
-                      </div>
+                        <div className="sm:col-span-3 space-y-1">
+                          <label className="block text-xs text-slate-500 dark:text-slate-400">
+                            {nodule.type === 'part_solid' ? 'Całość S (mm)' : 'Oś krótka S (mm)'}
+                          </label>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={nodule.shortAxisMm}
+                            onChange={(e) =>
+                              updateNodule(
+                                nodule.id,
+                                { shortAxisMm: e.target.value },
+                                { recalcFollowup: true }
+                              )
+                            }
+                            placeholder={nodule.prevShortAxisMm ? `poprz. ${nodule.prevShortAxisMm}` : 'np. 5,3'}
+                            className="w-full px-2.5 py-1.5 text-[13px] font-mono tabular-nums rounded-lg glass-input"
+                          />
+                        </div>
 
-                      <div className="sm:col-span-2 space-y-1">
-                        <div className="text-xs text-slate-500 dark:text-slate-400">Śr. (0,1 mm)</div>
-                        <div className="px-2.5 py-1.5 text-[13px] font-mono tabular-nums font-semibold rounded-lg glass-subcard text-sky-700 dark:text-sky-300">
-                          {mean !== null ? `${formatMm(mean)} mm` : '—'}
+                        <div className="sm:col-span-2 space-y-1">
+                          <div className="flex items-center justify-between gap-1 text-xs text-slate-500 dark:text-slate-400">
+                            <span>Śr. (0,1 mm)</span>
+                            {deltaMm !== null && (
+                              <span
+                                className={`font-mono text-[10.5px] font-semibold tabular-nums ${
+                                  deltaMm > 1.5
+                                    ? 'text-rose-600 dark:text-rose-300'
+                                    : deltaMm < -1.5
+                                    ? 'text-emerald-600 dark:text-emerald-300'
+                                    : 'text-teal-600 dark:text-teal-300'
+                                }`}
+                              >
+                                {deltaMm > 0 ? `+${formatMm(deltaMm)}` : formatMm(deltaMm)}
+                              </span>
+                            )}
+                          </div>
+                          <div className="px-2.5 py-1.5 text-[13px] font-mono tabular-nums font-semibold rounded-lg glass-subcard text-sky-700 dark:text-sky-300">
+                            {mean !== null ? `${formatMm(mean)} mm` : '—'}
+                          </div>
+                        </div>
+
+                        <div className="sm:col-span-4 space-y-1">
+                          <label className="block text-xs text-slate-500 dark:text-slate-400">
+                            {nodule.type === 'part_solid'
+                              ? 'Obj. całkowita (mm³)'
+                              : 'Objętość wolumetryczna (mm³)'}
+                          </label>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={nodule.volumeMm3}
+                            onChange={(e) =>
+                              updateNodule(
+                                nodule.id,
+                                { volumeMm3: e.target.value },
+                                { recalcFollowup: true, autoDynamics: false }
+                              )
+                            }
+                            placeholder={nodule.prevVolumeMm3 ? `poprz. ${nodule.prevVolumeMm3}` : 'np. 124'}
+                            className={`w-full px-2.5 py-1.5 text-[13px] font-mono tabular-nums rounded-lg glass-input ${
+                              missingVol ? '!border-b-2 !border-b-amber-500/80 dark:!border-b-amber-400/80' : ''
+                            }`}
+                          />
                         </div>
                       </div>
-
-                      <div className="sm:col-span-4 space-y-1">
-                        <label className="block text-xs text-slate-500 dark:text-slate-400">
-                          {nodule.type === 'part_solid'
-                            ? 'Obj. całkowita (mm³)'
-                            : 'Objętość wolumetryczna (mm³)'}
-                        </label>
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          value={nodule.volumeMm3}
-                          onChange={(e) => updateNodule(nodule.id, { volumeMm3: e.target.value })}
-                          placeholder="np. 124"
-                          className={`w-full px-2.5 py-1.5 text-[13px] font-mono tabular-nums rounded-lg glass-input ${
-                            missingVol ? '!border-b-2 !border-b-amber-500/80 dark:!border-b-amber-400/80' : ''
-                          }`}
-                        />
-                      </div>
-                    </div>
-                  )}
+                    );
+                  })()}
 
                   {/* Part-solid: Separate Solid Component Row */}
                   {!isResolved && nodule.type === 'part_solid' && (
@@ -483,9 +618,13 @@ export function Step2Lungs({
                             inputMode="decimal"
                             value={nodule.solidLongAxisMm}
                             onChange={(e) =>
-                              updateNodule(nodule.id, { solidLongAxisMm: e.target.value })
+                              updateNodule(
+                                nodule.id,
+                                { solidLongAxisMm: e.target.value },
+                                { recalcFollowup: true }
+                              )
                             }
-                            placeholder="np. 4,2"
+                            placeholder={nodule.prevSolidLongAxisMm ? `poprz. ${nodule.prevSolidLongAxisMm}` : 'np. 4,2'}
                             className="w-full px-2.5 py-1.5 text-[13px] font-mono tabular-nums rounded-lg glass-input"
                           />
                         </div>
@@ -498,9 +637,13 @@ export function Step2Lungs({
                             inputMode="decimal"
                             value={nodule.solidShortAxisMm}
                             onChange={(e) =>
-                              updateNodule(nodule.id, { solidShortAxisMm: e.target.value })
+                              updateNodule(
+                                nodule.id,
+                                { solidShortAxisMm: e.target.value },
+                                { recalcFollowup: true }
+                              )
                             }
-                            placeholder="np. 3,8"
+                            placeholder={nodule.prevSolidShortAxisMm ? `poprz. ${nodule.prevSolidShortAxisMm}` : 'np. 3,8'}
                             className="w-full px-2.5 py-1.5 text-[13px] font-mono tabular-nums rounded-lg glass-input"
                           />
                         </div>
@@ -848,7 +991,11 @@ export function Step2Lungs({
                               inputMode="decimal"
                               value={nodule.intervalMonths}
                               onChange={(e) =>
-                                updateNodule(nodule.id, { intervalMonths: e.target.value })
+                                updateNodule(
+                                  nodule.id,
+                                  { intervalMonths: e.target.value },
+                                  { recalcFollowup: true }
+                                )
                               }
                               placeholder="np. 6"
                               className="w-full px-2 py-1 text-xs font-mono tabular-nums rounded-lg glass-input"
@@ -997,6 +1144,50 @@ export function Step2Lungs({
                 </div>
 
                 <div className="p-4 space-y-3">
+                  {cyst.importedFromPrior && (
+                    <div className="px-3 py-2 rounded-xl bg-purple-500/10 border border-purple-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="text-slate-700 dark:text-slate-200">
+                        <strong className="text-purple-700 dark:text-purple-300">Poprzednio:</strong>{' '}
+                        {cyst.prevDiameterMm ? `śr. ${cyst.prevDiameterMm} mm` : 'torbiel atypowa'}
+                        {cyst.prevWallThicknessMm ? ` · ściana ${cyst.prevWallThicknessMm} mm` : ''}
+                        {cyst.prevCategory ? ` · Kat. ${cyst.prevCategory}` : ''}
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => updateCyst(cyst.id, { dynamics: 'stable_3m' })}
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                            cyst.dynamics === 'stable_3m' ? 'glass-btn-active' : 'glass-btn'
+                          }`}
+                        >
+                          Stabilna (Kat. 3)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateCyst(cyst.id, { dynamics: 'growth' })}
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                            cyst.dynamics === 'growth'
+                              ? 'bg-rose-500/15 border border-rose-500/50 text-rose-700 dark:text-rose-200'
+                              : 'glass-btn'
+                          }`}
+                        >
+                          Progresja (4B)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateCyst(cyst.id, { dynamics: 'resolved' })}
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                            cyst.dynamics === 'resolved'
+                              ? 'bg-emerald-500/15 border border-emerald-500/50 text-emerald-700 dark:text-emerald-200'
+                              : 'glass-btn'
+                          }`}
+                        >
+                          Ustąpiła
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                     <div className="space-y-1">
                       <label className="block text-xs text-slate-500 dark:text-slate-400">

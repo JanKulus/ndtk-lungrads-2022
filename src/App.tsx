@@ -15,21 +15,26 @@ import { Step8Conclusions } from './components/steps/Step8Conclusions';
 import { ThemeMode, TopBar } from './components/TopBar';
 import { loadCatalogFromStorage, saveCatalogToStorage } from './data/defaultCatalog';
 import { createInitialReportState, evaluateReport } from './engine/lungRads2022';
+import {
+  computeIntervalFromDate,
+  parsePriorReportText,
+  recalculateNoduleMetrics,
+} from './engine/priorReportParser';
 import { generatePlainTextReport } from './engine/reportGenerator';
 import { validateReportPreRis } from './engine/validator';
-import { CatalogItem, MainTab, ReportState } from './types/ndtk';
+import { CatalogItem, MainTab, ReportState, TechniqueState } from './types/ndtk';
 
 const THEME_STORAGE_KEY = 'ndtk_theme_v1';
 
 const STEPS = [
   { num: 1, short: 'Technika', title: '1. Technika i porównanie' },
-  { num: 2, short: 'Płuca (I, II / T / Z)', title: '2. Płuca — guzki (I, II…), torbiele (T), zmiany zapalne (Z) i miąższ' },
-  { num: 3, short: 'Oskrzela i opłucna', title: '3. Drzewo oskrzelowe (Moduł D) i opłucna' },
+  { num: 2, short: 'Płuca', title: '2. Płuca — guzki (I, II…), torbiele (T), zmiany zapalne (Z) i miąższ' },
+  { num: 3, short: 'Oskrzela', title: '3. Drzewo oskrzelowe (Moduł D) i opłucna' },
   { num: 4, short: 'Śródpiersie', title: '4. Śródpiersie, węzły chłonne, przełyk i tarczyca' },
-  { num: 5, short: 'Serce i naczynia', title: '5. Serce, osierdzie, naczynia wieńcowe i duże naczynia' },
+  { num: 5, short: 'Serce', title: '5. Serce, osierdzie, naczynia wieńcowe i duże naczynia' },
   { num: 6, short: 'Kościec', title: '6. Układ kostny i ściana klatki piersiowej' },
-  { num: 7, short: 'Poniżej przepony', title: '7. Zmiany poniżej przepony — górne piętro jamy brzusznej' },
-  { num: 8, short: 'Wnioski SIMP', title: '8. Wnioski SIMP / Modyfikator S' },
+  { num: 7, short: 'Brzuch', title: '7. Zmiany poniżej przepony — górne piętro jamy brzusznej' },
+  { num: 8, short: 'Wnioski', title: '8. Wnioski SIMP / Modyfikator S' },
 ] as const;
 
 function getInitialTheme(): ThemeMode {
@@ -181,6 +186,54 @@ export default function App() {
     setActiveStep(1);
   };
 
+  const handleTechniqueChange = (patch: Partial<TechniqueState>) => {
+    setState((prev) => {
+      const nextTech = { ...prev.technique, ...patch };
+      const dateChanged =
+        patch.previousExamDate !== undefined &&
+        patch.previousExamDate !== prev.technique.previousExamDate;
+
+      if (!dateChanged) {
+        return { ...prev, technique: nextTech };
+      }
+
+      const intervalCalc = computeIntervalFromDate(nextTech.previousExamDate);
+      const nextNodules = prev.nodules.map((n) =>
+        recalculateNoduleMetrics(n, nextTech.previousExamDate, {
+          syncInterval: true,
+          autoDynamics: true,
+        })
+      );
+      const nextCysts = prev.cysts.map((c) =>
+        intervalCalc ? { ...c, intervalMonths: intervalCalc.monthsFormatted } : c
+      );
+
+      return {
+        ...prev,
+        technique: nextTech,
+        nodules: nextNodules,
+        cysts: nextCysts,
+      };
+    });
+  };
+
+  const handleImportPriorReport = (
+    rawText: string,
+    manualPrevDateIso: string
+  ): { ok: boolean; message?: string } => {
+    const parsed = parsePriorReportText(rawText, catalog, manualPrevDateIso);
+    if (!parsed.recognizedAnything) {
+      return {
+        ok: false,
+        message:
+          'Nie znaleziono w tekście kategorii Lung-RADS ani guzków z poprzedniego opisu. Wklej pełną treść opisu wygenerowanego w tej aplikacji.',
+      };
+    }
+    setState(parsed.nextState);
+    setManualText(null);
+    return { ok: true };
+  };
+
   const currentStepMeta = STEPS[activeStep - 1];
 
   return (
@@ -206,41 +259,39 @@ export default function App() {
                   : 'h-full flex flex-col min-h-0 overflow-hidden'
               }
             >
-              {/* 8-Step Horizontal Glass Step Bar + Fullscreen Toggle */}
-              <div className="shrink-0 glass-bar border-b px-4 py-2.5 flex items-center justify-between gap-3">
-                <div className="flex-1 min-w-0 overflow-x-auto">
-                  <div className="flex items-center gap-1.5 min-w-max">
-                    {STEPS.map((step) => {
-                      const isActive = activeStep === step.num;
-                      const count = stepDeviationCounts[step.num] || 0;
-                      return (
-                        <button
-                          key={step.num}
-                          type="button"
-                          onClick={() => setActiveStep(step.num)}
-                          className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
-                            isActive
-                              ? 'glass-btn-active font-semibold'
-                              : 'glass-btn text-slate-600 dark:text-slate-300'
-                          }`}
-                        >
-                          <span className="font-mono text-[11px] opacity-75">{step.num}.</span>
-                          <span>{step.short}</span>
-                          {count > 0 && (
-                            <span className="font-mono text-[10px] font-semibold text-amber-600 dark:text-amber-300 tabular-nums">
-                              ({count})
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
+              {/* 8-Step Horizontal Glass Step Bar + Compact Fullscreen Toggle */}
+              <div className="shrink-0 glass-bar border-b px-3.5 py-2 flex items-start justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1 flex-1 min-w-0">
+                  {STEPS.map((step) => {
+                    const isActive = activeStep === step.num;
+                    const count = stepDeviationCounts[step.num] || 0;
+                    return (
+                      <button
+                        key={step.num}
+                        type="button"
+                        onClick={() => setActiveStep(step.num)}
+                        className={`px-2.5 py-1 rounded-full text-[11.5px] font-medium transition-all flex items-center gap-1 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                          isActive
+                            ? 'glass-btn-active font-semibold'
+                            : 'glass-btn text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        <span className="font-mono text-[10.5px] opacity-75">{step.num}.</span>
+                        <span>{step.short}</span>
+                        {count > 0 && (
+                          <span className="font-mono text-[10px] font-semibold text-amber-600 dark:text-amber-300 tabular-nums">
+                            ({count})
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
                   {isLeftFullscreen && (
-                    <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-mono font-semibold tabular-nums glass-subcard text-sky-700 dark:text-sky-300 whitespace-nowrap">
-                      Lung-RADS {evaluation.categoryDisplay}
+                    <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold tabular-nums glass-subcard text-sky-700 dark:text-sky-300 whitespace-nowrap">
+                      LR {evaluation.categoryDisplay}
                     </span>
                   )}
 
@@ -252,18 +303,22 @@ export default function App() {
                         ? 'Zmniejsz panel klikalny (Esc)'
                         : 'Powiększ panel klikalny na cały ekran'
                     }
-                    className="glass-btn px-2.5 py-1.5 text-xs font-medium rounded-full text-sky-700 dark:text-sky-300 flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+                    aria-label={
+                      isLeftFullscreen
+                        ? 'Zmniejsz panel klikalny (Esc)'
+                        : 'Powiększ panel klikalny na cały ekran'
+                    }
+                    className={`glass-btn rounded-full text-sky-700 dark:text-sky-300 flex items-center justify-center gap-1 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                      isLeftFullscreen ? 'px-2 py-1 text-[11px] font-medium' : 'p-1.5'
+                    }`}
                   >
                     {isLeftFullscreen ? (
                       <>
                         <Minimize2 className="w-3.5 h-3.5 shrink-0" />
-                        <span>Zmniejsz (Esc)</span>
+                        <span>Esc</span>
                       </>
                     ) : (
-                      <>
-                        <Maximize2 className="w-3.5 h-3.5 shrink-0" />
-                        <span className="hidden xl:inline">Na cały ekran</span>
-                      </>
+                      <Maximize2 className="w-3.5 h-3.5 shrink-0" />
                     )}
                   </button>
                 </div>
@@ -284,12 +339,11 @@ export default function App() {
                   {activeStep === 1 && (
                     <Step1Technique
                       technique={state.technique}
-                      onChange={(patch) =>
-                        setState((prev) => ({
-                          ...prev,
-                          technique: { ...prev.technique, ...patch },
-                        }))
-                      }
+                      priorImportSummary={state.priorImportSummary}
+                      onChange={handleTechniqueChange}
+                      onImportPriorReport={handleImportPriorReport}
+                      onClearPriorImport={handleResetAllNormal}
+                      onGoToLungsStep={() => setActiveStep(2)}
                     />
                   )}
 
