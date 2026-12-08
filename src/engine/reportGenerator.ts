@@ -435,29 +435,6 @@ export function generatePlainTextReport(
 
   // === TECHNIKA ===
   const techParts: string[] = ['NDTK bez kontrastu.'];
-  const slice = state.technique.sliceThicknessMm.trim();
-  const recon = state.technique.reconstructionMm.trim();
-  if (slice && recon) {
-    techParts.push(`Grubość warstw ${slice.replace('.', ',')} mm, rekonstrukcja do ${recon.replace('.', ',')} mm.`);
-  } else if (slice) {
-    techParts.push(`Grubość warstw ${slice.replace('.', ',')} mm.`);
-  } else if (recon) {
-    techParts.push(`Rekonstrukcja warstw ${recon.replace('.', ',')} mm.`);
-  }
-
-  const doseParts: string[] = [];
-  if (state.technique.ctdiVolMgy.trim()) {
-    doseParts.push(`CTDIvol ${state.technique.ctdiVolMgy.trim().replace('.', ',')} mGy`);
-  }
-  if (state.technique.dlpMgyCm.trim()) {
-    doseParts.push(`DLP ${state.technique.dlpMgyCm.trim().replace('.', ',')} mGy·cm`);
-  }
-  if (state.technique.ssdeMgy.trim()) {
-    doseParts.push(`SSDE ${state.technique.ssdeMgy.trim().replace('.', ',')} mGy`);
-  }
-  if (doseParts.length > 0) {
-    techParts.push(`Parametry dawki: ${doseParts.join(', ')}.`);
-  }
 
   if (state.technique.quality === 'minor_artifacts') {
     const det = state.technique.qualityDetail.trim()

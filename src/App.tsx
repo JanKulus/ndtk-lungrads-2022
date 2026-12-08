@@ -12,12 +12,14 @@ import { Step5HeartVessels } from './components/steps/Step5HeartVessels';
 import { Step6Bones } from './components/steps/Step6Bones';
 import { Step7Abdomen } from './components/steps/Step7Abdomen';
 import { Step8Conclusions } from './components/steps/Step8Conclusions';
-import { TopBar } from './components/TopBar';
+import { ThemeMode, TopBar } from './components/TopBar';
 import { loadCatalogFromStorage, saveCatalogToStorage } from './data/defaultCatalog';
 import { createInitialReportState, evaluateReport } from './engine/lungRads2022';
 import { generatePlainTextReport } from './engine/reportGenerator';
 import { validateReportPreRis } from './engine/validator';
 import { CatalogItem, MainTab, ReportState } from './types/ndtk';
+
+const THEME_STORAGE_KEY = 'ndtk_theme_v1';
 
 const STEPS = [
   { num: 1, short: 'Technika', title: '1. Technika i porównanie' },
@@ -30,13 +32,34 @@ const STEPS = [
   { num: 8, short: 'Wnioski SIMP', title: '8. Wnioski SIMP / Modyfikator S' },
 ] as const;
 
+function getInitialTheme(): ThemeMode {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return 'dark';
+}
+
 export default function App() {
+  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [activeTab, setActiveTab] = useState<MainTab>('creator');
   const [activeStep, setActiveStep] = useState<number>(1);
   const [state, setState] = useState<ReportState>(() => createInitialReportState());
   const [catalog, setCatalog] = useState<CatalogItem[]>(() => loadCatalogFromStorage());
   const [manualText, setManualText] = useState<string | null>(null);
   const [phraseModalOpen, setPhraseModalOpen] = useState(false);
+
+  // Sync Tailwind dark class & persist theme preference
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
 
   // Persist catalog changes to localStorage
   useEffect(() => {
@@ -155,22 +178,24 @@ export default function App() {
   const currentStepMeta = STEPS[activeStep - 1];
 
   return (
-    <div className="h-screen flex flex-col bg-[#0B0F17] text-[#E2E8F0] overflow-hidden">
-      {/* Top 3-zone navigation bar */}
+    <div className="h-screen flex flex-col app-glass-canvas text-slate-900 dark:text-slate-100 overflow-hidden">
+      {/* Top 3-zone Liquid Glass navigation bar */}
       <TopBar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         onOpenPhraseConfig={() => setPhraseModalOpen(true)}
+        theme={theme}
+        onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
       />
 
       {/* Main Content Area */}
       <main className="flex-1 min-h-0 overflow-hidden">
         {activeTab === 'creator' && (
-          <div className="h-full grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
-            {/* Left 7/12: Step Navigator + Active Step Content */}
-            <section className="lg:col-span-7 h-full flex flex-col min-h-0 overflow-hidden">
-              {/* 8-Step Horizontal Step Bar */}
-              <div className="shrink-0 bg-[#0D131F] border-b border-[#202B3F] px-4 py-2.5 overflow-x-auto">
+          <div className="h-full grid grid-cols-1 lg:grid-cols-2 overflow-hidden">
+            {/* Left Half (50%): Step Navigator + Active Step Content */}
+            <section className="h-full flex flex-col min-h-0 overflow-hidden">
+              {/* 8-Step Horizontal Glass Step Bar */}
+              <div className="shrink-0 glass-bar border-b px-4 py-2.5 overflow-x-auto">
                 <div className="flex items-center gap-1.5 min-w-max">
                   {STEPS.map((step) => {
                     const isActive = activeStep === step.num;
@@ -180,16 +205,16 @@ export default function App() {
                         key={step.num}
                         type="button"
                         onClick={() => setActiveStep(step.num)}
-                        className={`px-2.5 py-1.5 rounded text-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                        className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
                           isActive
-                            ? 'bg-[#1A2942] text-sky-200 border border-sky-500/70'
-                            : 'bg-[#111724] hover:bg-[#172033] text-slate-400 hover:text-slate-200 border border-[#202C42]'
+                            ? 'glass-btn-active font-semibold'
+                            : 'glass-btn text-slate-600 dark:text-slate-300'
                         }`}
                       >
                         <span className="font-mono text-[11px] opacity-75">{step.num}.</span>
                         <span>{step.short}</span>
                         {count > 0 && (
-                          <span className="font-mono text-[10px] text-amber-300 tabular-nums">
+                          <span className="font-mono text-[10px] font-semibold text-amber-600 dark:text-amber-300 tabular-nums">
                             ({count})
                           </span>
                         )}
@@ -200,13 +225,13 @@ export default function App() {
               </div>
 
               {/* Active Step Scrollable Workspace */}
-              <div className="flex-1 overflow-y-auto p-5">
-                <div className="max-w-4xl mx-auto space-y-5 pb-6">
-                  <div className="flex items-baseline justify-between gap-4 border-b border-[#1E293D] pb-3">
-                    <h1 className="text-[16px] font-semibold text-slate-100">
+              <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5">
+                <div className="w-full space-y-5 pb-6">
+                  <div className="flex items-baseline justify-between gap-4 border-b border-slate-900/10 dark:border-sky-200/12 pb-3">
+                    <h1 className="text-[16px] font-semibold text-slate-900 dark:text-slate-50">
                       {currentStepMeta.title}
                     </h1>
-                    <span className="text-xs font-mono text-slate-500 whitespace-nowrap shrink-0">
+                    <span className="text-xs font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
                       Dział {activeStep} / 8 · Alt+←/→
                     </span>
                   </div>
@@ -296,18 +321,18 @@ export default function App() {
               </div>
 
               {/* Left Pane Step Navigation Footer */}
-              <div className="shrink-0 bg-[#0D131F] border-t border-[#202B3F] px-5 py-2.5 flex items-center justify-between gap-4">
+              <div className="shrink-0 glass-bar border-t px-5 py-2.5 flex items-center justify-between gap-4">
                 <button
                   type="button"
                   disabled={activeStep === 1}
                   onClick={() => setActiveStep((s) => Math.max(1, s - 1))}
-                  className="px-3.5 py-1.5 rounded-md text-xs font-medium bg-[#141D2E] hover:bg-[#1B273D] disabled:opacity-35 disabled:pointer-events-none border border-[#263550] text-slate-200 flex items-center gap-1.5 transition-colors"
+                  className="px-3.5 py-1.5 rounded-xl text-xs font-medium glass-btn disabled:opacity-35 disabled:pointer-events-none flex items-center gap-1.5"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                   <span>Poprzedni (Alt+←)</span>
                 </button>
 
-                <div className="text-xs text-slate-400 hidden sm:block">
+                <div className="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">
                   {state.technique.templateMode === 'followup'
                     ? 'Tryb: Badanie kontrolne (Szablon 2)'
                     : 'Tryb: Badanie wyjściowe (Szablon 1)'}
@@ -317,7 +342,7 @@ export default function App() {
                   type="button"
                   disabled={activeStep === 8}
                   onClick={() => setActiveStep((s) => Math.min(8, s + 1))}
-                  className="px-3.5 py-1.5 rounded-md text-xs font-medium bg-[#182944] hover:bg-[#203658] disabled:opacity-35 disabled:pointer-events-none border border-sky-500/60 text-sky-200 flex items-center gap-1.5 transition-colors"
+                  className="px-3.5 py-1.5 rounded-xl text-xs font-semibold glass-btn-active disabled:opacity-35 disabled:pointer-events-none flex items-center gap-1.5 transition-all"
                 >
                   <span>Następny (Alt+→)</span>
                   <ChevronRight className="w-3.5 h-3.5" />
@@ -325,8 +350,8 @@ export default function App() {
               </div>
             </section>
 
-            {/* Right 5/12: Live Preview & Pre-RIS QA Validator */}
-            <div className="lg:col-span-5 h-full min-h-0 overflow-hidden">
+            {/* Right Half (50%): Live Preview & Pre-RIS QA Validator */}
+            <div className="h-full min-h-0 overflow-hidden">
               <ReportPreviewPane
                 evaluation={evaluation}
                 warnings={qaWarnings}
@@ -345,7 +370,7 @@ export default function App() {
       </main>
 
       {/* Subtle Neutral Medical Footer */}
-      <footer className="shrink-0 bg-[#090D15] border-t border-[#1C2538] px-5 py-1.5 text-center text-[11px] text-slate-500">
+      <footer className="shrink-0 glass-bar border-t px-5 py-1.5 text-center text-[11px] text-slate-500 dark:text-slate-400">
         Narzędzie wspomagające raportowanie NDTK (ACR Lung-RADS v2022) · działanie 100% lokalne w
         przeglądarce · odpowiedzialność kliniczną ponosi lekarz opisujący.
       </footer>

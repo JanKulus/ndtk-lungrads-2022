@@ -1,8 +1,61 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root {
+  color-scheme: light;
+  --canvas-bg: #eef3fa;
+  --canvas-grad-1: rgba(162, 209, 255, 0.42);
+  --canvas-grad-2: rgba(196, 214, 248, 0.36);
+  --canvas-grad-3: rgba(255, 255, 255, 0.72);
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+
+  /* Apple Liquid Glass — Light Mode */
+  --glass-bar-bg: rgba(255, 255, 255, 0.74);
+  --glass-panel-bg: rgba(255, 255, 255, 0.68);
+  --glass-card-bg: rgba(255, 255, 255, 0.78);
+  --glass-subcard-bg: rgba(241, 246, 253, 0.78);
+  --glass-input-bg: rgba(255, 255, 255, 0.88);
+  --glass-border: rgba(15, 23, 42, 0.10);
+  --glass-border-strong: rgba(15, 23, 42, 0.16);
+  --glass-highlight: rgba(255, 255, 255, 0.92);
+  --glass-shadow: 0 10px 30px -12px rgba(15, 35, 66, 0.11), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --glass-shadow-sm: 0 4px 16px -6px rgba(15, 35, 66, 0.08), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --scrollbar-thumb: rgba(100, 116, 139, 0.34);
+  --scrollbar-thumb-hover: rgba(71, 85, 105, 0.55);
+  --scrollbar-track: transparent;
+}
+
+.dark {
+  color-scheme: dark;
+  /* Atlas ETF Deep Oceanic Navy + Apple Liquid Glass */
+  --canvas-bg: #07101d;
+  --canvas-grad-1: rgba(26, 98, 178, 0.24);
+  --canvas-grad-2: rgba(16, 114, 152, 0.16);
+  --canvas-grad-3: rgba(12, 34, 64, 0.36);
+  --text-primary: #e8f0fb;
+  --text-secondary: #b9cae0;
+  --text-muted: #7f95b2;
+
+  --glass-bar-bg: rgba(10, 21, 37, 0.78);
+  --glass-panel-bg: rgba(11, 23, 40, 0.68);
+  --glass-card-bg: rgba(14, 29, 49, 0.74);
+  --glass-subcard-bg: rgba(9, 20, 35, 0.68);
+  --glass-input-bg: rgba(7, 16, 29, 0.76);
+  --glass-border: rgba(132, 180, 238, 0.16);
+  --glass-border-strong: rgba(132, 180, 238, 0.28);
+  --glass-highlight: rgba(190, 224, 255, 0.12);
+  --glass-shadow: 0 14px 36px -14px rgba(1, 6, 16, 0.68), 0 1px 2px rgba(0, 0, 0, 0.35);
+  --glass-shadow-sm: 0 6px 20px -8px rgba(1, 6, 16, 0.52);
+  --scrollbar-thumb: rgba(114, 156, 208, 0.28);
+  --scrollbar-thumb-hover: rgba(132, 180, 238, 0.48);
+  --scrollbar-track: transparent;
 }
 
 @layer base {
@@ -10,16 +63,23 @@
   body,
   #root {
     height: 100%;
-    background-color: #0b0f17;
-    color: #e2e8f0;
+    background-color: var(--canvas-bg);
+    color: var(--text-primary);
     font-family: var(--font-sans);
-    letter-spacing: 0.008em;
+    letter-spacing: 0.004em;
+    transition: background-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 200ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  /* Custom reading-room dark scrollbars */
+  .dark html,
+  .dark body,
+  .dark #root {
+    letter-spacing: 0.01em;
+  }
+
   * {
     scrollbar-width: thin;
-    scrollbar-color: #263348 #0e1420;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   }
 
   *::-webkit-scrollbar {
@@ -28,25 +88,179 @@
   }
 
   *::-webkit-scrollbar-track {
-    background: #0e1420;
+    background: var(--scrollbar-track);
   }
 
   *::-webkit-scrollbar-thumb {
-    background-color: #263348;
-    border-radius: 4px;
+    background-color: var(--scrollbar-thumb);
+    border-radius: 9999px;
   }
 
   *::-webkit-scrollbar-thumb:hover {
-    background-color: #364763;
+    background-color: var(--scrollbar-thumb-hover);
+  }
+}
+
+@layer components {
+  /* Atmospheric ambient canvas behind translucent Liquid Glass layers */
+  .app-glass-canvas {
+    background-color: var(--canvas-bg);
+    background-image:
+      radial-gradient(65% 55% at 10% 0%, var(--canvas-grad-1), transparent 65%),
+      radial-gradient(55% 50% at 92% 100%, var(--canvas-grad-2), transparent 65%),
+      radial-gradient(50% 45% at 55% 35%, var(--canvas-grad-3), transparent 70%);
   }
 
-  input,
-  select,
-  textarea {
-    color-scheme: dark;
+  /* Navigation & Footer Frosted Glass Bars */
+  .glass-bar {
+    background: var(--glass-bar-bg);
+    backdrop-filter: blur(24px) saturate(175%);
+    -webkit-backdrop-filter: blur(24px) saturate(175%);
+    border-color: var(--glass-border);
+    box-shadow: inset 0 1px 0 var(--glass-highlight);
+  }
+
+  /* Main Side / Workspace Glass Container */
+  .glass-panel {
+    background: var(--glass-panel-bg);
+    backdrop-filter: blur(22px) saturate(165%);
+    -webkit-backdrop-filter: blur(22px) saturate(165%);
+    border-color: var(--glass-border);
+  }
+
+  /* Elevated Liquid Glass Card (Single elevation level, specular top rim) */
+  .glass-card {
+    background: var(--glass-card-bg);
+    backdrop-filter: blur(20px) saturate(170%);
+    -webkit-backdrop-filter: blur(20px) saturate(170%);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-highlight);
+  }
+
+  /* Soft Recessed Sub-surface (inside cards for grouped options / comparison strips) */
+  .glass-subcard {
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-border);
+    box-shadow: inset 0 1px 0 var(--glass-highlight);
+  }
+
+  /* Frosted Recessed Input / Select / Textarea */
+  .glass-input {
+    background: var(--glass-input-bg);
+    border: 1px solid var(--glass-border-strong);
+    color: var(--text-primary);
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+    transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+  }
+
+  .dark .glass-input {
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  }
+
+  .glass-input::placeholder {
+    color: var(--text-muted);
+  }
+
+  .glass-input:focus {
+    outline: none;
+    border-color: #0284c7;
+    box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.18);
+  }
+
+  .dark .glass-input:focus {
+    border-color: #38bdf8;
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+  }
+
+  /* Frosted Secondary Button */
+  .glass-btn {
+    background: var(--glass-card-bg);
+    border: 1px solid var(--glass-border-strong);
+    color: var(--text-secondary);
+    box-shadow: var(--glass-shadow-sm), inset 0 1px 0 var(--glass-highlight);
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease;
+  }
+
+  .glass-btn:hover {
+    color: var(--text-primary);
+    border-color: rgba(14, 165, 233, 0.42);
+    background: rgba(255, 255, 255, 0.92);
+  }
+
+  .dark .glass-btn:hover {
+    background: rgba(24, 46, 74, 0.86);
+    border-color: rgba(86, 174, 255, 0.45);
+  }
+
+  /* Active Selection Button (Apple Blue / Atlas ETF Blue Glass) */
+  .glass-btn-active {
+    background: rgba(2, 132, 199, 0.12);
+    border: 1px solid rgba(2, 132, 199, 0.5);
+    color: #0369a1;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  }
+
+  .dark .glass-btn-active {
+    background: rgba(41, 151, 255, 0.18);
+    border: 1px solid rgba(56, 189, 248, 0.58);
+    color: #bae6fd;
+    box-shadow: inset 0 1px 0 rgba(186, 230, 253, 0.18);
+  }
+
+  /* Primary Liquid Glass CTA */
+  .glass-primary-btn {
+    background: linear-gradient(180deg, #1b91ff 0%, #0071e3 100%);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    color: #ffffff;
+    box-shadow: 0 8px 20px -8px rgba(0, 113, 227, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    transition: filter 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+  }
+
+  .glass-primary-btn:hover {
+    filter: brightness(1.06);
+  }
+
+  .dark .glass-primary-btn {
+    background: linear-gradient(180deg, #38bdf8 0%, #0ea5e9 100%);
+    color: #041221;
+    border-color: rgba(255, 255, 255, 0.32);
+    box-shadow: 0 10px 26px -10px rgba(56, 189, 248, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.45);
   }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.report-font-arial {
+  font-family: Arial, Helvetica, "Liberation Sans", sans-serif;
+}
+
+.report-font-times {
+  font-family: "Times New Roman", Times, "Liberation Serif", Georgia, serif;
+}
+
+.report-font-calibri {
+  font-family: Calibri, "Segoe UI", "IBM Plex Sans", -apple-system, sans-serif;
+}
+
+.report-font-georgia {
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.report-font-verdana {
+  font-family: Verdana, Geneva, sans-serif;
+}
+
+.report-font-courier {
+  font-family: "Courier New", Courier, "IBM Plex Mono", monospace;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

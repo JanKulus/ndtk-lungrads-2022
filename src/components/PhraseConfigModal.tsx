@@ -89,25 +89,25 @@ export function PhraseConfigModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-900/35 dark:bg-black/65 backdrop-blur-md flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Konfiguracja fraz zakładowych JSON"
     >
-      <div className="w-full max-w-lg bg-[#121927] border border-[#28354E] rounded-lg overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#222D42] flex items-center justify-between">
+      <div className="w-full max-w-lg glass-card rounded-2xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-900/10 dark:border-sky-200/12 flex items-center justify-between">
           <div>
-            <h2 className="text-[15px] font-semibold text-slate-100">
+            <h2 className="text-[15px] font-semibold text-slate-900 dark:text-slate-50">
               Katalog fraz zakładowych (JSON / localStorage)
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Aktualnie zapisano {catalog.length} klikalnych fraz w pamięci lokalnej przeglądarki.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-md text-slate-400 hover:text-slate-100 hover:bg-[#1C263B]"
+            className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-900/5 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-white/10 transition-colors"
             aria-label="Zamknij"
           >
             <X className="w-4 h-4" />
@@ -115,7 +115,7 @@ export function PhraseConfigModal({
         </div>
 
         <div className="p-5 space-y-4">
-          <p className="text-[13px] text-slate-300 leading-relaxed">
+          <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
             Możesz wyeksportować bieżący zestaw fraz (w tym własne modyfikacje z trybu „Edytuj
             ilość i treść”) do pliku JSON i wgrać go na wszystkich stanowiskach opisowych w
             zakładzie. Dane nie opuszczają komputera lekarza.
@@ -125,7 +125,7 @@ export function PhraseConfigModal({
             <button
               type="button"
               onClick={handleExport}
-              className="px-4 py-2.5 rounded-md bg-sky-600 hover:bg-sky-500 text-slate-950 font-semibold text-[13px] flex items-center justify-center gap-2 transition-colors"
+              className="px-4 py-2.5 rounded-xl glass-primary-btn font-semibold text-[13px] flex items-center justify-center gap-2"
             >
               <Download className="w-4 h-4" />
               <span>Eksportuj JSON</span>
@@ -134,9 +134,9 @@ export function PhraseConfigModal({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="px-4 py-2.5 rounded-md bg-[#1A2538] hover:bg-[#23324C] text-slate-100 border border-[#2F4160] font-medium text-[13px] flex items-center justify-center gap-2 transition-colors"
+              className="px-4 py-2.5 rounded-xl glass-btn font-medium text-[13px] flex items-center justify-center gap-2"
             >
-              <Upload className="w-4 h-4 text-sky-400" />
+              <Upload className="w-4 h-4 text-sky-600 dark:text-sky-400" />
               <span>Importuj JSON</span>
             </button>
             <input
@@ -148,11 +148,11 @@ export function PhraseConfigModal({
             />
           </div>
 
-          <div className="pt-3 border-t border-[#222D42] flex items-center justify-between">
+          <div className="pt-3 border-t border-slate-900/10 dark:border-sky-200/12 flex items-center justify-between">
             <button
               type="button"
               onClick={handleResetDefaults}
-              className="text-xs text-slate-400 hover:text-amber-300 flex items-center gap-1.5 transition-colors"
+              className="text-xs text-slate-500 hover:text-amber-600 dark:text-slate-400 dark:hover:text-amber-300 flex items-center gap-1.5 transition-colors"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Przywróć domyślne ({DEFAULT_CATALOG.length} fraz)</span>
@@ -161,7 +161,7 @@ export function PhraseConfigModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-1.5 text-xs font-medium rounded-md bg-[#1B2436] hover:bg-[#25324A] text-slate-200 border border-[#2A3852]"
+              className="px-3.5 py-1.5 text-xs font-medium rounded-xl glass-btn"
             >
               Zamknij
             </button>
@@ -169,10 +169,10 @@ export function PhraseConfigModal({
 
           {feedback && (
             <div
-              className={`px-3.5 py-2.5 rounded-md text-xs border ${
+              className={`px-3.5 py-2.5 rounded-xl text-xs border ${
                 feedback.type === 'ok'
-                  ? 'bg-emerald-950/50 border-emerald-700/60 text-emerald-200'
-                  : 'bg-rose-950/50 border-rose-700/60 text-rose-200'
+                  ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-800 dark:text-emerald-200'
+                  : 'bg-rose-500/10 border-rose-500/35 text-rose-800 dark:text-rose-200'
               }`}
             >
               {feedback.text}

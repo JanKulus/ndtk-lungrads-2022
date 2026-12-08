@@ -20,14 +20,14 @@ export function Step4Mediastinum({
     state.lymphNodes === 'enlarged_isolated' || state.lymphNodes === 'enlarged_with_nodule';
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Lymph Nodes */}
-      <div className="p-4 rounded-md bg-[#111724] border border-[#222E44] space-y-3.5">
+      <div className="p-4 rounded-2xl glass-card space-y-3.5">
         <div>
-          <h3 className="text-[13px] font-semibold text-slate-200">
+          <h3 className="text-[13px] font-semibold text-slate-800 dark:text-slate-100">
             Węzły chłonne śródpiersia i wnęk
           </h3>
-          <p className="text-xs text-slate-400 mt-0.5">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             Powiększone węzły ≥15 mm (oś krótka): izolowane -&gt; Modyfikator S; współistniejące z
             guzkiem ≥Kat. 3 -&gt; eskalacja do Kat. 4X (NIE Modyfikator S).
           </p>
@@ -49,14 +49,14 @@ export function Step4Mediastinum({
               key={opt.id}
               type="button"
               onClick={() => onChangeState((prev) => ({ ...prev, lymphNodes: opt.id }))}
-              className={`px-3 py-2.5 rounded-md border text-left text-xs font-medium transition-colors ${
+              className={`px-3 py-2.5 rounded-xl text-left text-xs font-medium transition-all ${
                 state.lymphNodes === opt.id
                   ? opt.id === 'enlarged_with_nodule'
-                    ? 'bg-rose-950/60 border-rose-500 text-rose-200'
+                    ? 'bg-rose-500/15 border border-rose-500/60 text-rose-800 dark:text-rose-200 font-semibold'
                     : opt.id === 'enlarged_isolated'
-                    ? 'bg-amber-950/50 border-amber-500 text-amber-200'
-                    : 'bg-[#192A44] border-sky-500 text-sky-200'
-                  : 'bg-[#0D131F] border-[#24314A] text-slate-400 hover:text-slate-200'
+                    ? 'bg-amber-500/15 border border-amber-500/60 text-amber-800 dark:text-amber-200 font-semibold'
+                    : 'glass-btn-active font-semibold'
+                  : 'glass-btn'
               }`}
             >
               {opt.label}
@@ -67,7 +67,9 @@ export function Step4Mediastinum({
         {showNodeDetails && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <div className="space-y-1">
-              <label className="block text-xs text-slate-400">Stacja węzłowa (np. 4R, 7, 10R)</label>
+              <label className="block text-xs text-slate-500 dark:text-slate-400">
+                Stacja węzłowa (np. 4R, 7, 10R)
+              </label>
               <input
                 type="text"
                 value={state.lymphNodeStation}
@@ -75,11 +77,13 @@ export function Step4Mediastinum({
                   onChangeState((prev) => ({ ...prev, lymphNodeStation: e.target.value }))
                 }
                 placeholder="np. 4R, 7"
-                className="w-full px-3 py-1.5 text-xs font-mono rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                className="w-full px-3 py-1.5 text-xs font-mono rounded-xl glass-input"
               />
             </div>
             <div className="space-y-1">
-              <label className="block text-xs text-slate-400">Oś krótka (mm)</label>
+              <label className="block text-xs text-slate-500 dark:text-slate-400">
+                Oś krótka (mm)
+              </label>
               <input
                 type="text"
                 inputMode="decimal"
@@ -88,7 +92,7 @@ export function Step4Mediastinum({
                   onChangeState((prev) => ({ ...prev, lymphNodeShortAxisMm: e.target.value }))
                 }
                 placeholder="np. 18"
-                className="w-full px-3 py-1.5 text-xs font-mono tabular-nums rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                className="w-full px-3 py-1.5 text-xs font-mono tabular-nums rounded-xl glass-input"
               />
             </div>
           </div>
@@ -96,7 +100,7 @@ export function Step4Mediastinum({
       </div>
 
       {/* Mediastinal Mass & Thyroid */}
-      <div className="p-4 rounded-md bg-[#111724] border border-[#222E44] space-y-4">
+      <div className="p-4 rounded-2xl glass-card space-y-4">
         <div className="space-y-2">
           <label className="flex items-center gap-2.5 cursor-pointer">
             <input
@@ -107,9 +111,9 @@ export function Step4Mediastinum({
               }
               className="accent-amber-500"
             />
-            <span className="text-[13px] font-medium text-slate-200">
+            <span className="text-[13px] font-medium text-slate-800 dark:text-slate-100">
               Guz / zmiana ogniskowa śródpiersia{' '}
-              <span className="font-mono text-xs text-amber-300">-&gt; Mod. S</span>
+              <span className="font-mono text-xs text-amber-600 dark:text-amber-300">-&gt; Mod. S</span>
             </span>
           </label>
           {state.mediastinalMass && (
@@ -120,13 +124,13 @@ export function Step4Mediastinum({
                 onChangeState((prev) => ({ ...prev, mediastinalMassDetail: e.target.value }))
               }
               placeholder="Lokalizacja i wymiar (np. śródpiersie przednie, 38 × 26 mm)"
-              className="w-full px-3 py-1.5 text-xs rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+              className="w-full px-3 py-1.5 text-xs rounded-xl glass-input"
             />
           )}
         </div>
 
-        <div className="pt-3 border-t border-[#1E2A3F] space-y-2.5">
-          <div className="text-[13px] font-semibold text-slate-200">
+        <div className="pt-3 border-t border-slate-900/10 dark:border-sky-200/12 space-y-2.5">
+          <div className="text-[13px] font-semibold text-slate-800 dark:text-slate-100">
             Tarczyca (w objętym zakresie badania)
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -141,12 +145,12 @@ export function Step4Mediastinum({
                 key={opt.id}
                 type="button"
                 onClick={() => onChangeState((prev) => ({ ...prev, thyroid: opt.id }))}
-                className={`px-3 py-2 rounded-md border text-xs font-medium transition-colors ${
+                className={`px-3 py-2 rounded-xl text-xs font-medium transition-all ${
                   state.thyroid === opt.id
                     ? opt.id === 'over_15'
-                      ? 'bg-amber-950/50 border-amber-500 text-amber-200'
-                      : 'bg-[#192A44] border-sky-500 text-sky-200'
-                    : 'bg-[#0D131F] border-[#24314A] text-slate-400 hover:text-slate-200'
+                      ? 'bg-amber-500/15 border border-amber-500/60 text-amber-800 dark:text-amber-200 font-semibold'
+                      : 'glass-btn-active font-semibold'
+                    : 'glass-btn'
                 }`}
               >
                 {opt.label}
@@ -161,7 +165,7 @@ export function Step4Mediastinum({
                 onChangeState((prev) => ({ ...prev, thyroidDetail: e.target.value }))
               }
               placeholder="Szczegóły (np. płat prawy, śr. 19 mm)"
-              className="w-full px-3 py-1.5 text-xs rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+              className="w-full px-3 py-1.5 text-xs rounded-xl glass-input"
             />
           )}
         </div>

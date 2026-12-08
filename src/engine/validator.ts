@@ -1,5 +1,4 @@
 import { LungRadsEvaluation, QaWarning, ReportState } from '../types/ndtk';
-import { parseDecimal } from './lungRads2022';
 
 export function validateReportPreRis(
   state: ReportState,
@@ -8,19 +7,7 @@ export function validateReportPreRis(
 ): QaWarning[] {
   const warnings: QaWarning[] = [];
 
-  // 1. CTDIvol > 3.0 mGy warning
-  const ctdi = parseDecimal(state.technique.ctdiVolMgy);
-  if (ctdi !== null && ctdi > 3.0) {
-    warnings.push({
-      id: 'ctdi_high',
-      severity: 'warning',
-      title: `Przekroczony próg dawki niskodawkowej: CTDIvol = ${ctdi.toFixed(2).replace('.', ',')} mGy (> 3,0 mGy)`,
-      detail:
-        'Standard NDTK dla pacjenta o standardowej masie ciała zakłada CTDIvol ≤ 3,0 mGy. Zweryfikuj protokół lub masę ciała pacjenta.',
-    });
-  }
-
-  // 2. Remaining non-volume placeholders (e.g. [lokalizacja do uzupełnienia], [wymiar do uzupełnienia])
+  // 1. Remaining non-volume placeholders (e.g. [lokalizacja do uzupełnienia], [wymiar do uzupełnienia])
   const textWithoutVolPlaceholders = currentReportText.replace(
     /objętość(?:\s+komponenty\s+litej)?\s+\[uzupełnić\]\s+mm³/gi,
     ''

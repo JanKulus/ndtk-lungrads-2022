@@ -18,10 +18,10 @@ export function Step6Bones({
 }: Step6BonesProps) {
   return (
     <div className="space-y-4">
-      <div className="p-4 rounded-md bg-[#111724] border border-[#222E44] text-xs text-slate-300 leading-relaxed">
-        Punkt <strong>5. Układ kostny i ściana klatki piersiowej</strong> jest domyślnie zawsze
+      <div className="p-4 rounded-2xl glass-card text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+        Punkt <strong className="text-slate-900 dark:text-slate-100">5. Układ kostny i ściana klatki piersiowej</strong> jest domyślnie zawsze
         obecny w opisie (nawet przy braku odchyleń) i pojawia się{' '}
-        <strong>zawsze przed punktem 6. Zmiany poniżej przepony</strong>. W razie potrzeby możesz to
+        <strong className="text-slate-900 dark:text-slate-100">zawsze przed punktem 6. Zmiany poniżej przepony</strong>. W razie potrzeby możesz to
         zmienić w kroku 8.
       </div>
 

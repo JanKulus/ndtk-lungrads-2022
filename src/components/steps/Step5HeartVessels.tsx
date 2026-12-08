@@ -17,14 +17,14 @@ export function Step5HeartVessels({
   onUpdateCatalog,
 }: Step5HeartVesselsProps) {
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* 4-Grade Coronary Artery Calcifications */}
-      <div className="p-4 rounded-md bg-[#111724] border border-[#222E44] space-y-3">
+      <div className="p-4 rounded-2xl glass-card space-y-3">
         <div>
-          <h3 className="text-[13px] font-semibold text-slate-200">
+          <h3 className="text-[13px] font-semibold text-slate-800 dark:text-slate-100">
             Zwapnienia w tętnicach wieńcowych (ocena 4-stopniowa)
           </h3>
-          <p className="text-xs text-slate-400 mt-0.5">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             Zwapnienia umiarkowane i ciężkie uruchamiają Modyfikator S (chyba że znane/stabilne).
           </p>
         </div>
@@ -42,12 +42,12 @@ export function Step5HeartVessels({
               key={opt.id}
               type="button"
               onClick={() => onChangeState((prev) => ({ ...prev, cacGrade: opt.id }))}
-              className={`px-3 py-2.5 rounded-md border text-xs font-medium transition-colors ${
+              className={`px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
                 state.cacGrade === opt.id
                   ? opt.id === 'moderate' || opt.id === 'severe'
-                    ? 'bg-amber-950/50 border-amber-500 text-amber-200'
-                    : 'bg-[#192A44] border-sky-500 text-sky-200'
-                  : 'bg-[#0D131F] border-[#24314A] text-slate-400 hover:text-slate-200'
+                    ? 'bg-amber-500/15 border border-amber-500/60 text-amber-800 dark:text-amber-200 font-semibold'
+                    : 'glass-btn-active font-semibold'
+                  : 'glass-btn'
               }`}
             >
               {opt.label}
@@ -57,7 +57,7 @@ export function Step5HeartVessels({
 
         {state.cacGrade !== 'none' && (
           <div className="space-y-1 pt-1">
-            <label className="block text-xs text-slate-400">
+            <label className="block text-xs text-slate-500 dark:text-slate-400">
               Wpis ręczny — lokalizacja / opis zwapnień wieńcowych (opcjonalnie)
             </label>
             <input
@@ -67,15 +67,15 @@ export function Step5HeartVessels({
                 onChangeState((prev) => ({ ...prev, cacDetail: e.target.value }))
               }
               placeholder="np. głównie w LAD i RCA / stent w GPZ"
-              className="w-full px-3 py-1.5 text-xs rounded bg-[#0B101A] border border-[#283650] text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+              className="w-full px-3 py-1.5 text-xs rounded-xl glass-input"
             />
           </div>
         )}
       </div>
 
       {/* Pericardial Effusion */}
-      <div className="p-4 rounded-md bg-[#111724] border border-[#222E44] space-y-3">
-        <div className="text-[13px] font-semibold text-slate-200">
+      <div className="p-4 rounded-2xl glass-card space-y-3">
+        <div className="text-[13px] font-semibold text-slate-800 dark:text-slate-100">
           Płyn w worku osierdziowym
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -90,12 +90,12 @@ export function Step5HeartVessels({
               key={opt.id}
               type="button"
               onClick={() => onChangeState((prev) => ({ ...prev, pericardialEffusion: opt.id }))}
-              className={`px-3 py-2 rounded-md border text-xs font-medium transition-colors ${
+              className={`px-3 py-2 rounded-xl text-xs font-medium transition-all ${
                 state.pericardialEffusion === opt.id
                   ? opt.id === 'moderate_large'
-                    ? 'bg-amber-950/50 border-amber-500 text-amber-200'
-                    : 'bg-[#192A44] border-sky-500 text-sky-200'
-                  : 'bg-[#0D131F] border-[#24314A] text-slate-400 hover:text-slate-200'
+                    ? 'bg-amber-500/15 border border-amber-500/60 text-amber-800 dark:text-amber-200 font-semibold'
+                    : 'glass-btn-active font-semibold'
+                  : 'glass-btn'
               }`}
             >
               {opt.label}
@@ -104,7 +104,9 @@ export function Step5HeartVessels({
         </div>
         {state.pericardialEffusion !== 'none' && (
           <div className="max-w-xs space-y-1">
-            <label className="block text-xs text-slate-400">Grubość warstwy płynu (mm)</label>
+            <label className="block text-xs text-slate-500 dark:text-slate-400">
+              Grubość warstwy płynu (mm)
+            </label>
             <input
               type="text"
               inputMode="decimal"
@@ -113,19 +115,19 @@ export function Step5HeartVessels({
                 onChangeState((prev) => ({ ...prev, pericardialThicknessMm: e.target.value }))
               }
               placeholder="np. 14"
-              className="w-full px-3 py-1.5 text-xs font-mono tabular-nums rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+              className="w-full px-3 py-1.5 text-xs font-mono tabular-nums rounded-xl glass-input"
             />
           </div>
         )}
       </div>
 
       {/* Cardiomegaly & Great Vessels */}
-      <div className="p-4 rounded-md bg-[#111724] border border-[#222E44] space-y-3.5">
-        <div className="text-[13px] font-semibold text-slate-200">
+      <div className="p-4 rounded-2xl glass-card space-y-3.5">
+        <div className="text-[13px] font-semibold text-slate-800 dark:text-slate-100">
           Sylwetka serca i duże naczynia klatki piersiowej
         </div>
 
-        <label className="flex items-center gap-2.5 cursor-pointer text-[13px] text-slate-200">
+        <label className="flex items-center gap-2.5 cursor-pointer text-[13px] text-slate-800 dark:text-slate-200">
           <input
             type="checkbox"
             checked={state.cardiomegaly}
@@ -138,8 +140,8 @@ export function Step5HeartVessels({
         </label>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-          <div className="p-3 rounded bg-[#0D131F] border border-[#222F46] space-y-2">
-            <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-200">
+          <div className="p-3 rounded-xl glass-subcard space-y-2">
+            <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-800 dark:text-slate-200">
               <input
                 type="checkbox"
                 checked={state.aortaDilation}
@@ -150,7 +152,7 @@ export function Step5HeartVessels({
               />
               <span>
                 Poszerzenie aorty piersiowej ≥42 mm{' '}
-                <span className="font-mono text-amber-300">-&gt; S</span>
+                <span className="font-mono text-amber-600 dark:text-amber-300">-&gt; S</span>
               </span>
             </label>
             {state.aortaDilation && (
@@ -162,13 +164,13 @@ export function Step5HeartVessels({
                   onChangeState((prev) => ({ ...prev, aortaDiameterMm: e.target.value }))
                 }
                 placeholder="Średnica (mm), np. 45"
-                className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded-lg glass-input"
               />
             )}
           </div>
 
-          <div className="p-3 rounded bg-[#0D131F] border border-[#222F46] space-y-2">
-            <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-200">
+          <div className="p-3 rounded-xl glass-subcard space-y-2">
+            <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-800 dark:text-slate-200">
               <input
                 type="checkbox"
                 checked={state.pulmonaryTrunkDilation}
@@ -182,7 +184,7 @@ export function Step5HeartVessels({
               />
               <span>
                 Poszerzenie pnia płucnego ≥31 mm{' '}
-                <span className="font-mono text-amber-300">-&gt; S</span>
+                <span className="font-mono text-amber-600 dark:text-amber-300">-&gt; S</span>
               </span>
             </label>
             {state.pulmonaryTrunkDilation && (
@@ -194,7 +196,7 @@ export function Step5HeartVessels({
                   onChangeState((prev) => ({ ...prev, pulmonaryTrunkMm: e.target.value }))
                 }
                 placeholder="Średnica (mm), np. 34"
-                className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded bg-[#0B101A] border border-[#283650] text-slate-100"
+                className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded-lg glass-input"
               />
             )}
           </div>

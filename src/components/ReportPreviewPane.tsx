@@ -8,9 +8,35 @@ import {
   Maximize2,
   Minimize2,
   RotateCcw,
+  Type,
   Undo2,
 } from 'lucide-react';
 import { LungRadsCategory, LungRadsEvaluation, QaWarning } from '../types/ndtk';
+
+type ReportFontId = 'arial' | 'times' | 'calibri' | 'georgia' | 'verdana' | 'courier';
+
+const REPORT_FONT_STORAGE_KEY = 'ndtk_report_font_v1';
+
+const REPORT_FONT_OPTIONS: Array<{ id: ReportFontId; label: string; className: string }> = [
+  { id: 'arial', label: 'Arial', className: 'report-font-arial text-[13px]' },
+  { id: 'times', label: 'Times New Roman', className: 'report-font-times text-[14px]' },
+  { id: 'calibri', label: 'Calibri', className: 'report-font-calibri text-[13.5px]' },
+  { id: 'georgia', label: 'Georgia', className: 'report-font-georgia text-[13.5px]' },
+  { id: 'verdana', label: 'Verdana', className: 'report-font-verdana text-[12.5px]' },
+  { id: 'courier', label: 'Courier New', className: 'report-font-courier text-[12.5px]' },
+];
+
+function getInitialReportFont(): ReportFontId {
+  try {
+    const saved = localStorage.getItem(REPORT_FONT_STORAGE_KEY);
+    if (REPORT_FONT_OPTIONS.some((opt) => opt.id === saved)) {
+      return saved as ReportFontId;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return 'arial';
+}
 
 interface ReportPreviewPaneProps {
   evaluation: LungRadsEvaluation;
@@ -24,39 +50,39 @@ interface ReportPreviewPaneProps {
 
 const CAT_CARD_TONE: Record<LungRadsCategory, { border: string; bg: string; badgeText: string }> = {
   '0': {
-    border: 'border-violet-500/60',
-    bg: 'bg-violet-950/30',
-    badgeText: 'text-violet-300',
+    border: 'border-violet-500/45 dark:border-violet-400/50',
+    bg: 'bg-violet-500/10 dark:bg-violet-500/15',
+    badgeText: 'text-violet-700 dark:text-violet-300',
   },
   '1': {
-    border: 'border-emerald-500/50',
-    bg: 'bg-emerald-950/25',
-    badgeText: 'text-emerald-300',
+    border: 'border-emerald-500/45 dark:border-emerald-400/45',
+    bg: 'bg-emerald-500/10 dark:bg-emerald-500/12',
+    badgeText: 'text-emerald-700 dark:text-emerald-300',
   },
   '2': {
-    border: 'border-teal-500/50',
-    bg: 'bg-teal-950/25',
-    badgeText: 'text-teal-300',
+    border: 'border-teal-500/45 dark:border-teal-400/45',
+    bg: 'bg-teal-500/10 dark:bg-teal-500/12',
+    badgeText: 'text-teal-700 dark:text-teal-300',
   },
   '3': {
-    border: 'border-amber-500/60',
-    bg: 'bg-amber-950/30',
-    badgeText: 'text-amber-300',
+    border: 'border-amber-500/50 dark:border-amber-400/50',
+    bg: 'bg-amber-500/10 dark:bg-amber-500/14',
+    badgeText: 'text-amber-700 dark:text-amber-300',
   },
   '4A': {
-    border: 'border-orange-500/60',
-    bg: 'bg-orange-950/30',
-    badgeText: 'text-orange-300',
+    border: 'border-orange-500/50 dark:border-orange-400/50',
+    bg: 'bg-orange-500/10 dark:bg-orange-500/14',
+    badgeText: 'text-orange-700 dark:text-orange-300',
   },
   '4B': {
-    border: 'border-rose-500/70',
-    bg: 'bg-rose-950/35',
-    badgeText: 'text-rose-300',
+    border: 'border-rose-500/55 dark:border-rose-400/55',
+    bg: 'bg-rose-500/10 dark:bg-rose-500/16',
+    badgeText: 'text-rose-700 dark:text-rose-300',
   },
   '4X': {
-    border: 'border-rose-400',
-    bg: 'bg-rose-950/45',
-    badgeText: 'text-rose-200',
+    border: 'border-rose-500/70 dark:border-rose-400/75',
+    bg: 'bg-rose-500/14 dark:bg-rose-500/20',
+    badgeText: 'text-rose-800 dark:text-rose-200',
   },
 };
 
@@ -72,9 +98,20 @@ export function ReportPreviewPane({
   const [copied, setCopied] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [reportFont, setReportFont] = useState<ReportFontId>(getInitialReportFont);
 
+  const selectedFontMeta =
+    REPORT_FONT_OPTIONS.find((opt) => opt.id === reportFont) ?? REPORT_FONT_OPTIONS[0];
   const tone = CAT_CARD_TONE[evaluation.finalCategory];
   const errorCount = warnings.filter((w) => w.severity === 'error').length;
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(REPORT_FONT_STORAGE_KEY, reportFont);
+    } catch {
+      // ignore storage errors
+    }
+  }, [reportFont]);
 
   useEffect(() => {
     if (!isFullscreen) return;
@@ -121,17 +158,19 @@ export function ReportPreviewPane({
 
   return (
     <>
-      <aside className="h-full flex flex-col bg-[#0D131E] border-l border-[#222D42] overflow-hidden">
+      <aside className="h-full flex flex-col glass-panel border-l border-slate-200/80 dark:border-sky-300/12 overflow-hidden">
         {/* Top Summary Card: Lung-RADS v2022 + SIMP Recommendation */}
-        <div className="p-4 border-b border-[#202B3F] space-y-3 shrink-0">
-          <div className={`p-3.5 rounded-md border ${tone.border} ${tone.bg} space-y-1.5`}>
+        <div className="p-4 border-b border-slate-200/75 dark:border-sky-300/12 space-y-3 shrink-0">
+          <div
+            className={`p-3.5 rounded-2xl border backdrop-blur-md ${tone.border} ${tone.bg} space-y-1.5 shadow-sm`}
+          >
             <div className="flex items-baseline justify-between gap-3">
-              <div className="text-xs text-slate-400">
+              <div className="text-xs text-slate-600 dark:text-slate-300">
                 ACR Lung-RADS v2022{' '}
                 {evaluation.isManualOverride ? '· nadpisanie ręczne' : '· wyliczenie automatyczne'}
               </div>
               {evaluation.keyFindingCodes.length > 0 && (
-                <div className="text-xs font-mono text-slate-300">
+                <div className="text-xs font-mono text-slate-700 dark:text-slate-200">
                   Zmiany: {evaluation.keyFindingCodes.join(', ')}
                 </div>
               )}
@@ -142,14 +181,14 @@ export function ReportPreviewPane({
                 Kategoria {evaluation.categoryDisplay}
               </span>
               {evaluation.hasModifierS && (
-                <span className="text-xs font-medium text-amber-300">
+                <span className="text-xs font-medium text-amber-700 dark:text-amber-300">
                   + {evaluation.activeSFindings.length} znalezisk(o) S
                 </span>
               )}
             </div>
 
-            <div className="text-xs text-slate-200 leading-snug pt-0.5">
-              <span className="text-slate-400">Zalecenie SIMP: </span>
+            <div className="text-xs text-slate-800 dark:text-slate-100 leading-snug pt-0.5">
+              <span className="text-slate-500 dark:text-slate-400">Zalecenie SIMP: </span>
               {evaluation.recommendation}
             </div>
           </div>
@@ -160,27 +199,27 @@ export function ReportPreviewPane({
               {warnings.map((w) => (
                 <div
                   key={w.id}
-                  className={`px-3 py-2 rounded-md border text-xs flex items-start gap-2 ${
+                  className={`px-3 py-2 rounded-xl border text-xs flex items-start gap-2 backdrop-blur-sm ${
                     w.severity === 'error'
-                      ? 'bg-rose-950/45 border-rose-500/70 text-rose-200'
-                      : 'bg-amber-950/40 border-amber-500/60 text-amber-200'
+                      ? 'bg-rose-500/12 border-rose-500/45 text-rose-800 dark:text-rose-200'
+                      : 'bg-amber-500/12 border-amber-500/45 text-amber-800 dark:text-amber-200'
                   }`}
                 >
                   {w.severity === 'error' ? (
-                    <AlertOctagon className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                    <AlertOctagon className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
                   ) : (
-                    <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                    <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                   )}
                   <div className="min-w-0">
                     <div className="font-semibold leading-snug">{w.title}</div>
-                    <div className="text-[11px] opacity-85 mt-0.5 leading-snug">{w.detail}</div>
+                    <div className="text-[11px] opacity-90 mt-0.5 leading-snug">{w.detail}</div>
                   </div>
                 </div>
               ))}
             </div>
           ) : (
-            <div className="px-3 py-2 rounded-md bg-emerald-950/25 border border-emerald-700/40 text-xs text-emerald-300 flex items-center gap-2">
-              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+            <div className="px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/35 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
               <span>Walidator Pre-RIS QA: opis kompletny, brak błędów krytycznych.</span>
             </div>
           )}
@@ -188,20 +227,41 @@ export function ReportPreviewPane({
 
         {/* Editable Plain-Text RIS Preview Area */}
         <div className="flex-1 flex flex-col min-h-0 p-4 space-y-2">
-          <div className="flex items-center justify-between gap-2 shrink-0">
-            <div className="text-xs font-medium text-slate-300 truncate">
+          <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <div className="text-xs font-medium text-slate-700 dark:text-slate-200 truncate">
               Podgląd opisu (czysty tekst UTF-8)
               {isManuallyEdited && (
-                <span className="ml-2 text-amber-300 font-normal">· edytowano ręcznie</span>
+                <span className="ml-2 text-amber-700 dark:text-amber-300 font-normal">
+                  · edytowano ręcznie
+                </span>
               )}
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
+              <label
+                className="glass-btn px-2 py-1 rounded-full flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200"
+                title="Wybierz klasyczną czcionkę podglądu opisu"
+              >
+                <Type className="w-3 h-3 text-sky-600 dark:text-sky-400 shrink-0" />
+                <select
+                  value={reportFont}
+                  onChange={(e) => setReportFont(e.target.value as ReportFontId)}
+                  aria-label="Czcionka wygenerowanego opisu"
+                  className="bg-transparent text-xs font-medium focus:outline-none cursor-pointer pr-0.5 text-slate-800 dark:text-slate-100"
+                >
+                  {REPORT_FONT_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id} className="bg-white dark:bg-slate-900">
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
               {isManuallyEdited && (
                 <button
                   type="button"
                   onClick={onRestoreFromClicks}
-                  className="px-2.5 py-1 text-xs font-medium rounded bg-[#182438] hover:bg-[#22324D] border border-amber-500/50 text-amber-200 flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                  className="px-2.5 py-1 text-xs font-medium rounded-full border border-amber-500/50 bg-amber-500/12 hover:bg-amber-500/20 text-amber-800 dark:text-amber-200 flex items-center gap-1.5 transition-colors whitespace-nowrap"
                 >
                   <Undo2 className="w-3 h-3" />
                   <span>Przywróć z kliknięć</span>
@@ -212,7 +272,7 @@ export function ReportPreviewPane({
                 type="button"
                 onClick={() => setIsFullscreen(true)}
                 title="Powiększ podgląd opisu na całą stronę"
-                className="px-2.5 py-1 text-xs font-medium rounded bg-[#141E30] hover:bg-[#1D2B44] border border-[#2A3B59] text-sky-300 flex items-center gap-1.5 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+                className="glass-btn px-2.5 py-1 text-xs font-medium rounded-full text-sky-700 dark:text-sky-300 flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
               >
                 <Maximize2 className="w-3 h-3" />
                 <span>Na całą stronę</span>
@@ -225,21 +285,19 @@ export function ReportPreviewPane({
             onChange={(e) => onManualEdit(e.target.value)}
             spellCheck={false}
             aria-label="Edytowalny podgląd opisu NDTK do RIS"
-            className="flex-1 w-full resize-none rounded-md bg-[#090D15] border border-[#24314A] focus:border-sky-500 focus:outline-none p-3.5 font-mono text-[12.5px] leading-relaxed text-slate-200 tabular-nums [tab-size:4]"
+            className={`glass-input flex-1 w-full resize-none rounded-xl p-3.5 leading-relaxed tabular-nums [tab-size:4] ${selectedFontMeta.className}`}
           />
         </div>
 
         {/* Bottom Action Bar: Copy to RIS + Reset */}
-        <div className="p-4 pt-2 border-t border-[#202B3F] shrink-0 space-y-2">
+        <div className="p-4 pt-2 border-t border-slate-200/75 dark:border-sky-300/12 shrink-0 space-y-2">
           <button
             type="button"
             onClick={handleCopyPlainText}
-            className={`w-full py-2.5 px-4 rounded-md font-semibold text-[13.5px] flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+            className={`w-full py-2.5 px-4 rounded-xl font-semibold text-[13.5px] flex items-center justify-center gap-2 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
               copied
-                ? 'bg-emerald-500 text-slate-950'
-                : errorCount > 0
-                ? 'bg-sky-600 hover:bg-sky-500 text-slate-950'
-                : 'bg-sky-500 hover:bg-sky-400 text-slate-950'
+                ? 'bg-emerald-500 hover:bg-emerald-400 text-white dark:text-slate-950 shadow-sm'
+                : 'glass-primary-btn'
             }`}
           >
             {copied ? <Check className="w-4 h-4 stroke-[2.5]" /> : <Copy className="w-4 h-4" />}
@@ -255,10 +313,10 @@ export function ReportPreviewPane({
           <button
             type="button"
             onClick={handleResetClick}
-            className={`w-full py-2 px-3 rounded-md text-xs font-medium border flex items-center justify-center gap-1.5 transition-colors ${
+            className={`w-full py-2 px-3 rounded-xl text-xs font-medium border flex items-center justify-center gap-1.5 transition-colors ${
               confirmReset
-                ? 'bg-rose-950/60 border-rose-500 text-rose-200'
-                : 'bg-[#121927] hover:bg-[#192336] border-[#25334C] text-slate-300'
+                ? 'bg-rose-500/15 border-rose-500/60 text-rose-800 dark:text-rose-200'
+                : 'glass-btn text-slate-700 dark:text-slate-300'
             }`}
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -274,32 +332,53 @@ export function ReportPreviewPane({
       {/* Fullscreen Report Editor Modal */}
       {isFullscreen && (
         <div
-          className="fixed inset-0 z-50 bg-[#0B0F17] flex flex-col overflow-hidden"
+          className="fixed inset-0 z-50 app-glass-canvas flex flex-col overflow-hidden"
           role="dialog"
           aria-modal="true"
           aria-label="Pełnoekranowy edytor opisu NDTK"
         >
           {/* Fullscreen Header Bar */}
-          <div className="shrink-0 bg-[#0E1420] border-b border-[#222D42] px-5 py-3 flex flex-wrap items-center justify-between gap-4">
+          <div className="shrink-0 glass-bar px-5 py-3 flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-3 min-w-0">
               <span className={`text-base font-mono font-bold tabular-nums ${tone.badgeText}`}>
                 Lung-RADS {evaluation.categoryDisplay}
               </span>
               <span className="text-xs text-slate-400 hidden md:inline">·</span>
-              <span className="text-xs text-slate-300 truncate max-w-xl hidden md:inline">
+              <span className="text-xs text-slate-700 dark:text-slate-200 truncate max-w-xl hidden md:inline">
                 {evaluation.recommendation}
               </span>
               {isManuallyEdited && (
-                <span className="text-xs text-amber-300">· edytowano ręcznie</span>
+                <span className="text-xs text-amber-700 dark:text-amber-300">
+                  · edytowano ręcznie
+                </span>
               )}
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              <label
+                className="glass-btn px-2.5 py-1.5 rounded-full flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200"
+                title="Wybierz klasyczną czcionkę podglądu opisu"
+              >
+                <Type className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+                <select
+                  value={reportFont}
+                  onChange={(e) => setReportFont(e.target.value as ReportFontId)}
+                  aria-label="Czcionka pełnoekranowego opisu"
+                  className="bg-transparent text-xs font-medium focus:outline-none cursor-pointer pr-0.5 text-slate-800 dark:text-slate-100"
+                >
+                  {REPORT_FONT_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id} className="bg-white dark:bg-slate-900">
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
               {isManuallyEdited && (
                 <button
                   type="button"
                   onClick={onRestoreFromClicks}
-                  className="px-3 py-1.5 text-xs font-medium rounded-md bg-[#182438] hover:bg-[#22324D] border border-amber-500/50 text-amber-200 flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                  className="px-3 py-1.5 text-xs font-medium rounded-full border border-amber-500/50 bg-amber-500/12 hover:bg-amber-500/20 text-amber-800 dark:text-amber-200 flex items-center gap-1.5 transition-colors whitespace-nowrap"
                 >
                   <Undo2 className="w-3.5 h-3.5" />
                   <span>Przywróć z kliknięć</span>
@@ -309,13 +388,17 @@ export function ReportPreviewPane({
               <button
                 type="button"
                 onClick={handleCopyPlainText}
-                className={`px-4 py-1.5 rounded-md font-semibold text-xs flex items-center gap-2 transition-colors whitespace-nowrap ${
+                className={`px-4 py-1.5 rounded-full font-semibold text-xs flex items-center gap-2 transition-all whitespace-nowrap ${
                   copied
-                    ? 'bg-emerald-500 text-slate-950'
-                    : 'bg-sky-500 hover:bg-sky-400 text-slate-950'
+                    ? 'bg-emerald-500 hover:bg-emerald-400 text-white dark:text-slate-950'
+                    : 'glass-primary-btn'
                 }`}
               >
-                {copied ? <Check className="w-3.5 h-3.5 stroke-[2.5]" /> : <Copy className="w-3.5 h-3.5" />}
+                {copied ? (
+                  <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
                 <span>
                   {copied ? 'Skopiowano do schowka!' : 'Kopiuj gotowy opis do RIS'}
                 </span>
@@ -324,9 +407,9 @@ export function ReportPreviewPane({
               <button
                 type="button"
                 onClick={() => setIsFullscreen(false)}
-                className="px-3 py-1.5 text-xs font-medium rounded-md bg-[#151F31] hover:bg-[#1E2C45] border border-[#2C3E5E] text-slate-200 flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                className="glass-btn px-3 py-1.5 text-xs font-medium rounded-full text-slate-700 dark:text-slate-200 flex items-center gap-1.5 whitespace-nowrap"
               >
-                <Minimize2 className="w-3.5 h-3.5 text-sky-400" />
+                <Minimize2 className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                 <span>Zmniejsz (Esc)</span>
               </button>
             </div>
@@ -334,21 +417,21 @@ export function ReportPreviewPane({
 
           {/* Fullscreen QA Warnings Strip (if any) */}
           {warnings.length > 0 && (
-            <div className="shrink-0 bg-[#0D131E] border-b border-[#202B3F] px-5 py-2.5">
+            <div className="shrink-0 glass-panel border-b border-slate-200/75 dark:border-sky-300/12 px-5 py-2.5">
               <div className="max-w-5xl mx-auto flex flex-wrap gap-2">
                 {warnings.map((w) => (
                   <div
                     key={w.id}
-                    className={`px-3 py-1.5 rounded border text-xs flex items-center gap-2 ${
+                    className={`px-3 py-1.5 rounded-xl border text-xs flex items-center gap-2 ${
                       w.severity === 'error'
-                        ? 'bg-rose-950/50 border-rose-500/70 text-rose-200'
-                        : 'bg-amber-950/40 border-amber-500/60 text-amber-200'
+                        ? 'bg-rose-500/12 border-rose-500/45 text-rose-800 dark:text-rose-200'
+                        : 'bg-amber-500/12 border-amber-500/45 text-amber-800 dark:text-amber-200'
                     }`}
                   >
                     {w.severity === 'error' ? (
-                      <AlertOctagon className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                      <AlertOctagon className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
                     ) : (
-                      <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                     )}
                     <span className="font-medium">{w.title}</span>
                   </div>
@@ -365,7 +448,19 @@ export function ReportPreviewPane({
               spellCheck={false}
               autoFocus
               aria-label="Pełnoekranowy edytowalny opis NDTK do RIS"
-              className="flex-1 w-full max-w-5xl mx-auto resize-none rounded-md bg-[#090D15] border border-[#283854] focus:border-sky-500 focus:outline-none p-6 font-mono text-[14px] leading-relaxed text-slate-100 tabular-nums [tab-size:4]"
+              className={`glass-input flex-1 w-full max-w-5xl mx-auto resize-none rounded-2xl p-6 leading-relaxed tabular-nums [tab-size:4] shadow-lg ${
+                reportFont === 'times'
+                  ? 'report-font-times text-[16px]'
+                  : reportFont === 'georgia'
+                  ? 'report-font-georgia text-[15px]'
+                  : reportFont === 'calibri'
+                  ? 'report-font-calibri text-[15px]'
+                  : reportFont === 'verdana'
+                  ? 'report-font-verdana text-[14px]'
+                  : reportFont === 'courier'
+                  ? 'report-font-courier text-[14px]'
+                  : 'report-font-arial text-[15px]'
+              }`}
             />
           </div>
         </div>
@@ -373,4 +468,3 @@ export function ReportPreviewPane({
     </>
   );
 }
-
