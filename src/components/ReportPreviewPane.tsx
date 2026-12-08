@@ -14,16 +14,29 @@ import {
 import { LungRadsCategory, LungRadsEvaluation, QaWarning } from '../types/ndtk';
 
 type ReportFontId = 'arial' | 'times' | 'calibri' | 'georgia' | 'verdana' | 'courier';
+type ReportFontSize = 11 | 12 | 13 | 14 | 15 | 16 | 18 | 20;
 
 const REPORT_FONT_STORAGE_KEY = 'ndtk_report_font_v1';
+const REPORT_FONT_SIZE_STORAGE_KEY = 'ndtk_report_font_size_v1';
 
-const REPORT_FONT_OPTIONS: Array<{ id: ReportFontId; label: string; className: string }> = [
-  { id: 'arial', label: 'Arial', className: 'report-font-arial text-[13px]' },
-  { id: 'times', label: 'Times New Roman', className: 'report-font-times text-[14px]' },
-  { id: 'calibri', label: 'Calibri', className: 'report-font-calibri text-[13.5px]' },
-  { id: 'georgia', label: 'Georgia', className: 'report-font-georgia text-[13.5px]' },
-  { id: 'verdana', label: 'Verdana', className: 'report-font-verdana text-[12.5px]' },
-  { id: 'courier', label: 'Courier New', className: 'report-font-courier text-[12.5px]' },
+const REPORT_FONT_OPTIONS: Array<{ id: ReportFontId; label: string; familyClass: string }> = [
+  { id: 'arial', label: 'Arial', familyClass: 'report-font-arial' },
+  { id: 'times', label: 'Times New Roman', familyClass: 'report-font-times' },
+  { id: 'calibri', label: 'Calibri', familyClass: 'report-font-calibri' },
+  { id: 'georgia', label: 'Georgia', familyClass: 'report-font-georgia' },
+  { id: 'verdana', label: 'Verdana', familyClass: 'report-font-verdana' },
+  { id: 'courier', label: 'Courier New', familyClass: 'report-font-courier' },
+];
+
+const REPORT_FONT_SIZES: Array<{ size: ReportFontSize; className: string }> = [
+  { size: 11, className: 'text-[11px]' },
+  { size: 12, className: 'text-[12px]' },
+  { size: 13, className: 'text-[13px]' },
+  { size: 14, className: 'text-[14px]' },
+  { size: 15, className: 'text-[15px]' },
+  { size: 16, className: 'text-[16px]' },
+  { size: 18, className: 'text-[18px]' },
+  { size: 20, className: 'text-[20px]' },
 ];
 
 function getInitialReportFont(): ReportFontId {
@@ -36,6 +49,18 @@ function getInitialReportFont(): ReportFontId {
     // ignore storage errors
   }
   return 'arial';
+}
+
+function getInitialReportFontSize(): ReportFontSize {
+  try {
+    const saved = Number(localStorage.getItem(REPORT_FONT_SIZE_STORAGE_KEY));
+    if (REPORT_FONT_SIZES.some((opt) => opt.size === saved)) {
+      return saved as ReportFontSize;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return 13;
 }
 
 interface ReportPreviewPaneProps {
@@ -99,9 +124,15 @@ export function ReportPreviewPane({
   const [confirmReset, setConfirmReset] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [reportFont, setReportFont] = useState<ReportFontId>(getInitialReportFont);
+  const [reportFontSize, setReportFontSize] = useState<ReportFontSize>(getInitialReportFontSize);
 
   const selectedFontMeta =
     REPORT_FONT_OPTIONS.find((opt) => opt.id === reportFont) ?? REPORT_FONT_OPTIONS[0];
+  const selectedSizeIndex = Math.max(
+    0,
+    REPORT_FONT_SIZES.findIndex((opt) => opt.size === reportFontSize)
+  );
+  const selectedSizeClass = REPORT_FONT_SIZES[selectedSizeIndex]?.className ?? 'text-[13px]';
   const tone = CAT_CARD_TONE[evaluation.finalCategory];
   const errorCount = warnings.filter((w) => w.severity === 'error').length;
 
@@ -112,6 +143,26 @@ export function ReportPreviewPane({
       // ignore storage errors
     }
   }, [reportFont]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(REPORT_FONT_SIZE_STORAGE_KEY, String(reportFontSize));
+    } catch {
+      // ignore storage errors
+    }
+  }, [reportFontSize]);
+
+  const handleDecreaseFontSize = () => {
+    if (selectedSizeIndex > 0) {
+      setReportFontSize(REPORT_FONT_SIZES[selectedSizeIndex - 1].size);
+    }
+  };
+
+  const handleIncreaseFontSize = () => {
+    if (selectedSizeIndex < REPORT_FONT_SIZES.length - 1) {
+      setReportFontSize(REPORT_FONT_SIZES[selectedSizeIndex + 1].size);
+    }
+  };
 
   useEffect(() => {
     if (!isFullscreen) return;
@@ -237,7 +288,7 @@ export function ReportPreviewPane({
               )}
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
               <label
                 className="glass-btn px-2 py-1 rounded-full flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200"
                 title="Wybierz klasyczną czcionkę podglądu opisu"
@@ -256,6 +307,36 @@ export function ReportPreviewPane({
                   ))}
                 </select>
               </label>
+
+              <div
+                className="glass-btn rounded-full flex items-center overflow-hidden text-xs"
+                role="group"
+                aria-label="Wielkość czcionki opisu"
+              >
+                <button
+                  type="button"
+                  onClick={handleDecreaseFontSize}
+                  disabled={selectedSizeIndex === 0}
+                  title="Zmniejsz czcionkę opisu"
+                  aria-label="Zmniejsz czcionkę opisu"
+                  className="px-2 py-1 font-semibold hover:bg-sky-500/12 disabled:opacity-35 disabled:pointer-events-none transition-colors"
+                >
+                  A−
+                </button>
+                <span className="px-1.5 font-mono text-[11px] tabular-nums text-slate-600 dark:text-slate-300 border-x border-slate-900/10 dark:border-sky-200/15">
+                  {reportFontSize}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleIncreaseFontSize}
+                  disabled={selectedSizeIndex === REPORT_FONT_SIZES.length - 1}
+                  title="Powiększ czcionkę opisu"
+                  aria-label="Powiększ czcionkę opisu"
+                  className="px-2 py-1 font-semibold hover:bg-sky-500/12 disabled:opacity-35 disabled:pointer-events-none transition-colors"
+                >
+                  A+
+                </button>
+              </div>
 
               {isManuallyEdited && (
                 <button
@@ -285,7 +366,7 @@ export function ReportPreviewPane({
             onChange={(e) => onManualEdit(e.target.value)}
             spellCheck={false}
             aria-label="Edytowalny podgląd opisu NDTK do RIS"
-            className={`glass-input flex-1 w-full resize-none rounded-xl p-3.5 leading-relaxed tabular-nums [tab-size:4] ${selectedFontMeta.className}`}
+            className={`glass-input flex-1 w-full resize-none rounded-xl p-3.5 leading-relaxed tabular-nums [tab-size:4] ${selectedFontMeta.familyClass} ${selectedSizeClass}`}
           />
         </div>
 
@@ -374,6 +455,36 @@ export function ReportPreviewPane({
                 </select>
               </label>
 
+              <div
+                className="glass-btn rounded-full flex items-center overflow-hidden text-xs"
+                role="group"
+                aria-label="Wielkość czcionki pełnoekranowego opisu"
+              >
+                <button
+                  type="button"
+                  onClick={handleDecreaseFontSize}
+                  disabled={selectedSizeIndex === 0}
+                  title="Zmniejsz czcionkę opisu"
+                  aria-label="Zmniejsz czcionkę opisu"
+                  className="px-2.5 py-1.5 font-semibold hover:bg-sky-500/12 disabled:opacity-35 disabled:pointer-events-none transition-colors"
+                >
+                  A−
+                </button>
+                <span className="px-2 font-mono text-[11px] tabular-nums text-slate-600 dark:text-slate-300 border-x border-slate-900/10 dark:border-sky-200/15">
+                  {reportFontSize}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleIncreaseFontSize}
+                  disabled={selectedSizeIndex === REPORT_FONT_SIZES.length - 1}
+                  title="Powiększ czcionkę opisu"
+                  aria-label="Powiększ czcionkę opisu"
+                  className="px-2.5 py-1.5 font-semibold hover:bg-sky-500/12 disabled:opacity-35 disabled:pointer-events-none transition-colors"
+                >
+                  A+
+                </button>
+              </div>
+
               {isManuallyEdited && (
                 <button
                   type="button"
@@ -448,19 +559,7 @@ export function ReportPreviewPane({
               spellCheck={false}
               autoFocus
               aria-label="Pełnoekranowy edytowalny opis NDTK do RIS"
-              className={`glass-input flex-1 w-full max-w-5xl mx-auto resize-none rounded-2xl p-6 leading-relaxed tabular-nums [tab-size:4] shadow-lg ${
-                reportFont === 'times'
-                  ? 'report-font-times text-[16px]'
-                  : reportFont === 'georgia'
-                  ? 'report-font-georgia text-[15px]'
-                  : reportFont === 'calibri'
-                  ? 'report-font-calibri text-[15px]'
-                  : reportFont === 'verdana'
-                  ? 'report-font-verdana text-[14px]'
-                  : reportFont === 'courier'
-                  ? 'report-font-courier text-[14px]'
-                  : 'report-font-arial text-[15px]'
-              }`}
+              className={`glass-input flex-1 w-full max-w-5xl mx-auto resize-none rounded-2xl p-6 leading-relaxed tabular-nums [tab-size:4] shadow-lg ${selectedFontMeta.familyClass} ${selectedSizeClass}`}
             />
           </div>
         </div>

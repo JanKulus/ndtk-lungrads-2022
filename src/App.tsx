@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Maximize2, Minimize2 } from 'lucide-react';
 import { CalculatorTab } from './components/CalculatorTab';
 import { InfographicTab } from './components/InfographicTab';
 import { PhraseConfigModal } from './components/PhraseConfigModal';
@@ -50,6 +50,7 @@ export default function App() {
   const [catalog, setCatalog] = useState<CatalogItem[]>(() => loadCatalogFromStorage());
   const [manualText, setManualText] = useState<string | null>(null);
   const [phraseModalOpen, setPhraseModalOpen] = useState(false);
+  const [isLeftFullscreen, setIsLeftFullscreen] = useState(false);
 
   // Sync Tailwind dark class & persist theme preference
   useEffect(() => {
@@ -66,10 +67,15 @@ export default function App() {
     saveCatalogToStorage(catalog);
   }, [catalog]);
 
-  // Radiologist keyboard ergonomics: Alt + ArrowLeft / ArrowRight switches steps
+  // Radiologist keyboard ergonomics: Alt + ArrowLeft / ArrowRight switches steps; Esc exits fullscreen
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (activeTab !== 'creator' || phraseModalOpen) return;
+      if (e.key === 'Escape' && isLeftFullscreen) {
+        e.preventDefault();
+        setIsLeftFullscreen(false);
+        return;
+      }
       if (e.altKey && e.key === 'ArrowRight') {
         e.preventDefault();
         setActiveStep((prev) => Math.min(8, prev + 1));
@@ -80,7 +86,7 @@ export default function App() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeTab, phraseModalOpen]);
+  }, [activeTab, phraseModalOpen, isLeftFullscreen]);
 
   const evaluation = useMemo(() => evaluateReport(state, catalog), [state, catalog]);
 
@@ -192,35 +198,74 @@ export default function App() {
       <main className="flex-1 min-h-0 overflow-hidden">
         {activeTab === 'creator' && (
           <div className="h-full grid grid-cols-1 lg:grid-cols-2 overflow-hidden">
-            {/* Left Half (50%): Step Navigator + Active Step Content */}
-            <section className="h-full flex flex-col min-h-0 overflow-hidden">
-              {/* 8-Step Horizontal Glass Step Bar */}
-              <div className="shrink-0 glass-bar border-b px-4 py-2.5 overflow-x-auto">
-                <div className="flex items-center gap-1.5 min-w-max">
-                  {STEPS.map((step) => {
-                    const isActive = activeStep === step.num;
-                    const count = stepDeviationCounts[step.num] || 0;
-                    return (
-                      <button
-                        key={step.num}
-                        type="button"
-                        onClick={() => setActiveStep(step.num)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
-                          isActive
-                            ? 'glass-btn-active font-semibold'
-                            : 'glass-btn text-slate-600 dark:text-slate-300'
-                        }`}
-                      >
-                        <span className="font-mono text-[11px] opacity-75">{step.num}.</span>
-                        <span>{step.short}</span>
-                        {count > 0 && (
-                          <span className="font-mono text-[10px] font-semibold text-amber-600 dark:text-amber-300 tabular-nums">
-                            ({count})
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
+            {/* Left Half (50%) or Fullscreen: Step Navigator + Active Step Content */}
+            <section
+              className={
+                isLeftFullscreen
+                  ? 'fixed inset-0 z-40 app-glass-canvas flex flex-col min-h-0 overflow-hidden'
+                  : 'h-full flex flex-col min-h-0 overflow-hidden'
+              }
+            >
+              {/* 8-Step Horizontal Glass Step Bar + Fullscreen Toggle */}
+              <div className="shrink-0 glass-bar border-b px-4 py-2.5 flex items-center justify-between gap-3">
+                <div className="flex-1 min-w-0 overflow-x-auto">
+                  <div className="flex items-center gap-1.5 min-w-max">
+                    {STEPS.map((step) => {
+                      const isActive = activeStep === step.num;
+                      const count = stepDeviationCounts[step.num] || 0;
+                      return (
+                        <button
+                          key={step.num}
+                          type="button"
+                          onClick={() => setActiveStep(step.num)}
+                          className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                            isActive
+                              ? 'glass-btn-active font-semibold'
+                              : 'glass-btn text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          <span className="font-mono text-[11px] opacity-75">{step.num}.</span>
+                          <span>{step.short}</span>
+                          {count > 0 && (
+                            <span className="font-mono text-[10px] font-semibold text-amber-600 dark:text-amber-300 tabular-nums">
+                              ({count})
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {isLeftFullscreen && (
+                    <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-mono font-semibold tabular-nums glass-subcard text-sky-700 dark:text-sky-300 whitespace-nowrap">
+                      Lung-RADS {evaluation.categoryDisplay}
+                    </span>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setIsLeftFullscreen((prev) => !prev)}
+                    title={
+                      isLeftFullscreen
+                        ? 'Zmniejsz panel klikalny (Esc)'
+                        : 'Powiększ panel klikalny na cały ekran'
+                    }
+                    className="glass-btn px-2.5 py-1.5 text-xs font-medium rounded-full text-sky-700 dark:text-sky-300 flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+                  >
+                    {isLeftFullscreen ? (
+                      <>
+                        <Minimize2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>Zmniejsz (Esc)</span>
+                      </>
+                    ) : (
+                      <>
+                        <Maximize2 className="w-3.5 h-3.5 shrink-0" />
+                        <span className="hidden xl:inline">Na cały ekran</span>
+                      </>
+                    )}
+                  </button>
                 </div>
               </div>
 
