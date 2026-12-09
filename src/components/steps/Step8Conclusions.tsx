@@ -115,6 +115,13 @@ export function Step8Conclusions({ state, evaluation, onChangeState }: Step8Conc
           <div className="space-y-2">
             {evaluation.sFindings.map((item) => {
               const isFromPrior = state.priorKnownSIds.includes(item.id);
+              const sHistory = state.priorImportSummary?.priorSHistories.find(
+                (h) => h.sId === item.id
+              );
+              const distinctDetails = sHistory
+                ? new Set(sHistory.entries.map((e) => e.detail)).size
+                : 0;
+              const hasHistoricalChange = distinctDetails > 1;
               return (
                 <div
                   key={item.id}
@@ -124,7 +131,7 @@ export function Step8Conclusions({ state, evaluation, onChangeState }: Step8Conc
                       : 'bg-amber-500/10 border-amber-500/40'
                   }`}
                 >
-                  <div className="space-y-0.5">
+                  <div className="space-y-1">
                     <div className="text-[13px] font-medium text-slate-900 dark:text-slate-100 flex flex-wrap items-center gap-1.5">
                       <span className="text-xs text-slate-500 dark:text-slate-400">
                         {item.sourceSection} ·
@@ -136,10 +143,32 @@ export function Step8Conclusions({ state, evaluation, onChangeState }: Step8Conc
                       </span>
                       {isFromPrior && (
                         <span className="text-[10.5px] font-medium px-2 py-0.5 rounded-full bg-sky-500/12 border border-sky-500/35 text-sky-700 dark:text-sky-300">
-                          Z poprzedniego badania
+                          Z wcześniejszych badań
                         </span>
                       )}
                     </div>
+                    {sHistory && sHistory.entries.length > 0 && (
+                      <div
+                        className={`text-[11px] font-mono tabular-nums flex flex-wrap items-center gap-1 ${
+                          hasHistoricalChange
+                            ? 'text-amber-700 dark:text-amber-300 font-semibold'
+                            : 'text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
+                        <span>Historia:</span>
+                        {sHistory.entries.map((entry, idx) => (
+                          <span key={`${entry.dateLabel}_${idx}`}>
+                            {entry.dateLabel}: {entry.detail}
+                            {idx < sHistory.entries.length - 1 ? ' → ' : ''}
+                          </span>
+                        ))}
+                        {hasHistoricalChange && (
+                          <span className="font-sans font-medium text-[10.5px] ml-1">
+                            (zmiana — zweryfikuj czy dodać S)
+                          </span>
+                        )}
+                      </div>
+                    )}
                     <div className="text-xs text-slate-600 dark:text-slate-400">
                       Zalecenie: {item.recommendation}
                     </div>

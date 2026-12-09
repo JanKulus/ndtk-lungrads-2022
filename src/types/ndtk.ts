@@ -112,7 +112,7 @@ export interface LungNodule {
   prevCategory: LungRadsCategory | '';
   resolvedInflammatory: boolean;
   customNote: string;
-  // Prior-report import reference snapshot
+  // Prior-report import reference snapshot & multi-exam history
   importedFromPrior?: boolean;
   prevLongAxisMm?: string;
   prevShortAxisMm?: string;
@@ -120,6 +120,23 @@ export interface LungNodule {
   prevSolidLongAxisMm?: string;
   prevSolidShortAxisMm?: string;
   prevSolidVolumeMm3?: string;
+  baselineVolumeMm3?: string;
+  baselineExamDateIso?: string;
+  longitudinalVdtDays?: string;
+  longitudinalAlert?: string;
+  history?: NoduleHistoryPoint[];
+}
+
+export interface NoduleHistoryPoint {
+  examDateIso: string;
+  label: string;
+  meanMm: string;
+  longAxisMm: string;
+  shortAxisMm: string;
+  volumeMm3: string;
+  solidMeanMm?: string;
+  category: LungRadsCategory | '';
+  resolved?: boolean;
 }
 
 export type CystWallType = 'jednolite' | 'asymetryczne' | 'guzkowe';
@@ -153,6 +170,17 @@ export interface AtypicalCyst {
   importedFromPrior?: boolean;
   prevDiameterMm?: string;
   prevWallThicknessMm?: string;
+  longitudinalAlert?: string;
+  history?: CystHistoryPoint[];
+}
+
+export interface CystHistoryPoint {
+  examDateIso: string;
+  label: string;
+  diameterMm: string;
+  wallThicknessMm: string;
+  category: LungRadsCategory | '';
+  resolved?: boolean;
 }
 
 export type EmphysemaGrade = 'none' | 'mild' | 'moderate_severe';
@@ -192,6 +220,16 @@ export interface AirwayNodule {
   customNote: string;
   importedFromPrior?: boolean;
   prevSizeMm?: string;
+  longitudinalAlert?: string;
+  history?: AirwayHistoryPoint[];
+}
+
+export interface AirwayHistoryPoint {
+  examDateIso: string;
+  label: string;
+  sizeMm: string;
+  containsAirSecretion: boolean;
+  resolved?: boolean;
 }
 
 export type PleuralEffusionGrade = 'none' | 'trace_small' | 'moderate_large';
@@ -293,13 +331,33 @@ export interface ReportState {
   priorImportSummary: PriorImportSummary | null;
 }
 
+export interface PriorExamInput {
+  id: string;
+  examDateIso: string;
+  rawText: string;
+}
+
+export interface PriorSMeasurementHistory {
+  sId: string;
+  label: string;
+  entries: Array<{ dateLabel: string; detail: string }>;
+}
+
 export interface PriorImportSummary {
+  examCount: number;
+  examTimeline: Array<{
+    dateLabel: string;
+    examDateIso: string;
+    category: LungRadsCategory | '';
+    noduleCount: number;
+  }>;
   previousCategory: LungRadsCategory | '';
   noduleCount: number;
   cystCount: number;
   airwayCount: number;
   knownSCount: number;
   knownSLabels: string[];
+  priorSHistories: PriorSMeasurementHistory[];
   detectedDateIso: string;
   baselineDateIso: string;
   notes: string[];

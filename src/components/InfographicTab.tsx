@@ -147,7 +147,9 @@ export function InfographicTab() {
               <li>
                 <strong className="text-slate-900 dark:text-slate-100">Stepped management:</strong>{' '}
                 stabilna Kat. 4A po ≥3 mies. -&gt; spadek do{' '}
-                <strong className="text-slate-900 dark:text-slate-100">Kat. 3</strong>.
+                <strong className="text-slate-900 dark:text-slate-100">Kat. 3</strong>; stabilna Kat.
+                3 po ≥6 mies. -&gt; spadek do{' '}
+                <strong className="text-slate-900 dark:text-slate-100">Kat. 2</strong>.
               </li>
             </ul>
           </div>

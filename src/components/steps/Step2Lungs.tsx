@@ -196,6 +196,7 @@ export function Step2Lungs({
           return recalculateNoduleMetrics(merged, prev.technique.previousExamDate, {
             syncInterval: false,
             autoDynamics: options.autoDynamics ?? true,
+            baselineExamDateIso: prev.technique.baselineExamDate,
           });
         }
         return merged;
@@ -234,6 +235,7 @@ export function Step2Lungs({
         return recalculateNoduleMetrics(stableNodule, prev.technique.previousExamDate, {
           syncInterval: false,
           autoDynamics: false,
+          baselineExamDateIso: prev.technique.baselineExamDate,
         });
       }),
     }));
@@ -405,47 +407,90 @@ export function Step2Lungs({
 
                 {/* Card Body */}
                 <div className="p-4 space-y-3.5">
-                  {/* Prior-Report Reference Strip (when imported from previous RIS report) */}
+                  {/* Prior-Report Reference & Multi-Exam Longitudinal Timeline */}
                   {nodule.importedFromPrior && (
-                    <div className="px-3 py-2.5 rounded-xl bg-sky-500/10 border border-sky-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <div className="text-slate-700 dark:text-slate-200 leading-snug">
-                        <strong className="text-sky-700 dark:text-sky-300">Poprzednio:</strong>{' '}
-                        {nodule.prevLongAxisMm && nodule.prevShortAxisMm
-                          ? `${nodule.prevLongAxisMm} × ${nodule.prevShortAxisMm} mm`
-                          : ''}
-                        {nodule.prevMeanMm ? ` (śr. ${nodule.prevMeanMm} mm)` : ''}
-                        {nodule.prevVolumeMm3 ? ` · obj. ${nodule.prevVolumeMm3} mm³` : ''}
-                        {nodule.type === 'part_solid' && nodule.solidCompPrevMm
-                          ? ` · komp. lita ${nodule.solidCompPrevMm} mm`
-                          : ''}
-                        {nodule.prevCategory ? ` · Kat. ${nodule.prevCategory}` : ''}
+                    <div className="px-3 py-2.5 rounded-xl bg-sky-500/10 border border-sky-500/30 space-y-2 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-slate-700 dark:text-slate-200 leading-snug">
+                          <strong className="text-sky-700 dark:text-sky-300">Poprzednio:</strong>{' '}
+                          {nodule.prevLongAxisMm && nodule.prevShortAxisMm
+                            ? `${nodule.prevLongAxisMm} × ${nodule.prevShortAxisMm} mm`
+                            : ''}
+                          {nodule.prevMeanMm ? ` (śr. ${nodule.prevMeanMm} mm)` : ''}
+                          {nodule.prevVolumeMm3 ? ` · obj. ${nodule.prevVolumeMm3} mm³` : ''}
+                          {nodule.type === 'part_solid' && nodule.solidCompPrevMm
+                            ? ` · komp. lita ${nodule.solidCompPrevMm} mm`
+                            : ''}
+                          {nodule.prevCategory ? ` · Kat. ${nodule.prevCategory}` : ''}
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => applyStableFromPrior(nodule)}
+                            className="px-2.5 py-1 rounded-full text-[11px] font-semibold glass-btn-active flex items-center gap-1"
+                          >
+                            <Check className="w-3 h-3" />
+                            <span>Stabilny (jak poprzednio)</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateNodule(nodule.id, {
+                                dynamics: 'resolved',
+                                resolvedInflammatory: true,
+                              })
+                            }
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-medium ${
+                              isResolved
+                                ? 'bg-emerald-500/15 border border-emerald-500/50 text-emerald-700 dark:text-emerald-200'
+                                : 'glass-btn text-slate-600 dark:text-slate-300'
+                            }`}
+                          >
+                            Ustąpił
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => applyStableFromPrior(nodule)}
-                          className="px-2.5 py-1 rounded-full text-[11px] font-semibold glass-btn-active flex items-center gap-1"
-                        >
-                          <Check className="w-3 h-3" />
-                          <span>Stabilny (jak poprzednio)</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateNodule(nodule.id, {
-                              dynamics: 'resolved',
-                              resolvedInflammatory: true,
-                            })
-                          }
-                          className={`px-2.5 py-1 rounded-full text-[11px] font-medium ${
-                            isResolved
-                              ? 'bg-emerald-500/15 border border-emerald-500/50 text-emerald-700 dark:text-emerald-200'
-                              : 'glass-btn text-slate-600 dark:text-slate-300'
+
+                      {/* Chronological History Strip (when >= 2 prior exams tracked) */}
+                      {nodule.history && nodule.history.length >= 2 && (
+                        <div className="flex flex-wrap items-center gap-1 text-[11px] pt-1 border-t border-sky-500/20">
+                          <span className="text-slate-500 dark:text-slate-400 font-medium mr-0.5">
+                            Historia ({nodule.history.length}):
+                          </span>
+                          {nodule.history.map((pt, hIdx) => (
+                            <span
+                              key={`${pt.label}_${hIdx}`}
+                              className="inline-flex items-center gap-1"
+                            >
+                              <span className="px-1.5 py-0.5 rounded-md bg-white/60 dark:bg-slate-900/50 border border-slate-900/10 dark:border-sky-200/15 font-mono tabular-nums text-slate-700 dark:text-slate-200">
+                                {pt.label}: {pt.meanMm ? `${pt.meanMm} mm` : '?'}
+                                {pt.volumeMm3 ? ` (${pt.volumeMm3} mm³)` : ''}
+                                {pt.solidMeanMm ? ` [lita ${pt.solidMeanMm}]` : ''}
+                              </span>
+                              <span className="text-slate-400">→</span>
+                            </span>
+                          ))}
+                          <span className="px-1.5 py-0.5 rounded-md bg-sky-500/15 border border-sky-500/40 font-mono tabular-nums font-semibold text-sky-700 dark:text-sky-200">
+                            Dziś: {mean !== null ? `${formatMm(mean)} mm` : 'wpisz'}
+                            {nodule.volumeMm3.trim() ? ` (${nodule.volumeMm3.trim()} mm³)` : ''}
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Automatic Longitudinal Trend Alert */}
+                      {nodule.longitudinalAlert && (
+                        <div
+                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium leading-snug ${
+                            /wzrost|4B|4X|Podwojenie/i.test(nodule.longitudinalAlert)
+                              ? 'bg-rose-500/12 border border-rose-500/40 text-rose-800 dark:text-rose-200'
+                              : /Stabilny|Zmniejszenie|ustąpił/i.test(nodule.longitudinalAlert)
+                              ? 'bg-emerald-500/12 border border-emerald-500/35 text-emerald-800 dark:text-emerald-200'
+                              : 'bg-amber-500/12 border border-amber-500/35 text-amber-800 dark:text-amber-200'
                           }`}
                         >
-                          Ustąpił
-                        </button>
-                      </div>
+                          {nodule.longitudinalAlert}
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -753,7 +798,7 @@ export function Step2Lungs({
                         >
                           <option value="gladkie">Gładkie</option>
                           <option value="platowate">Płatowate</option>
-                          <option value="spikularne">Spikularne (-&gt; 4X)</option>
+                          <option value="spikularne">Spikularne (-&gt; 4X przy ≥Kat. 3)</option>
                         </select>
                       </div>
                       <div className="space-y-1">
@@ -792,7 +837,7 @@ export function Step2Lungs({
                       >
                         <option value="gladkie">Gładkie</option>
                         <option value="platowate">Płatowate</option>
-                        <option value="spikularne">Spikularne (-&gt; 4X)</option>
+                        <option value="spikularne">Spikularne (-&gt; 4X przy ≥Kat. 3)</option>
                       </select>
                     </div>
                   )}
@@ -812,7 +857,13 @@ export function Step2Lungs({
                   )}
 
                   {!isResolved && nodule.type === 'juxtapleural' && (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div
+                      className={`grid grid-cols-1 gap-3 ${
+                        nodule.juxtaPosition === 'przy_szczelinie'
+                          ? 'sm:grid-cols-2 lg:grid-cols-4'
+                          : 'sm:grid-cols-3'
+                      }`}
+                    >
                       <div className="space-y-1">
                         <label className="block text-xs text-slate-500 dark:text-slate-400">
                           Położenie
@@ -861,9 +912,27 @@ export function Step2Lungs({
                           }
                           className="w-full px-2.5 py-1.5 text-xs rounded-lg glass-input"
                         >
-                          <option value="owalny">Owalny (gładki)</option>
-                          <option value="soczewkowaty">Soczewkowaty (gładki)</option>
-                          <option value="trojkatny">Trójkątny (gładki)</option>
+                          <option value="owalny">Owalny (typowy)</option>
+                          <option value="soczewkowaty">Soczewkowaty (typowy)</option>
+                          <option value="trojkatny">Trójkątny (typowy)</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <label className="block text-xs text-slate-500 dark:text-slate-400">
+                          Brzegi
+                        </label>
+                        <select
+                          value={nodule.margins}
+                          onChange={(e) =>
+                            updateNodule(nodule.id, {
+                              margins: e.target.value as LungNodule['margins'],
+                            })
+                          }
+                          className="w-full px-2.5 py-1.5 text-xs rounded-lg glass-input"
+                        >
+                          <option value="gladkie">Gładkie (Kat. 2 przy &lt;10 mm)</option>
+                          <option value="platowate">Płatowate (ocena jak lity)</option>
+                          <option value="spikularne">Spikularne (ocena jak lity)</option>
                         </select>
                       </div>
                     </div>
@@ -1016,9 +1085,18 @@ export function Step2Lungs({
                             />
                           </div>
                           <div className="space-y-1">
-                            <label className="block text-[11px] text-slate-500 dark:text-slate-400">
-                              VDT (dni)
-                            </label>
+                            <div className="flex items-center justify-between gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+                              <span>VDT (dni)</span>
+                              {nodule.longitudinalVdtDays &&
+                                nodule.longitudinalVdtDays !== nodule.vdtDays && (
+                                  <span
+                                    title="VDT liczone od badania wyjściowego do dziś"
+                                    className="font-mono text-[10px] text-amber-600 dark:text-amber-300 tabular-nums"
+                                  >
+                                    wyj: {nodule.longitudinalVdtDays}d
+                                  </span>
+                                )}
+                            </div>
                             <input
                               type="text"
                               inputMode="numeric"
@@ -1145,46 +1223,86 @@ export function Step2Lungs({
 
                 <div className="p-4 space-y-3">
                   {cyst.importedFromPrior && (
-                    <div className="px-3 py-2 rounded-xl bg-purple-500/10 border border-purple-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="text-slate-700 dark:text-slate-200">
-                        <strong className="text-purple-700 dark:text-purple-300">Poprzednio:</strong>{' '}
-                        {cyst.prevDiameterMm ? `śr. ${cyst.prevDiameterMm} mm` : 'torbiel atypowa'}
-                        {cyst.prevWallThicknessMm ? ` · ściana ${cyst.prevWallThicknessMm} mm` : ''}
-                        {cyst.prevCategory ? ` · Kat. ${cyst.prevCategory}` : ''}
-                      </span>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => updateCyst(cyst.id, { dynamics: 'stable_3m' })}
-                          className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
-                            cyst.dynamics === 'stable_3m' ? 'glass-btn-active' : 'glass-btn'
-                          }`}
-                        >
-                          Stabilna (Kat. 3)
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => updateCyst(cyst.id, { dynamics: 'growth' })}
-                          className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
-                            cyst.dynamics === 'growth'
-                              ? 'bg-rose-500/15 border border-rose-500/50 text-rose-700 dark:text-rose-200'
-                              : 'glass-btn'
-                          }`}
-                        >
-                          Progresja (4B)
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => updateCyst(cyst.id, { dynamics: 'resolved' })}
-                          className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
-                            cyst.dynamics === 'resolved'
-                              ? 'bg-emerald-500/15 border border-emerald-500/50 text-emerald-700 dark:text-emerald-200'
-                              : 'glass-btn'
-                          }`}
-                        >
-                          Ustąpiła
-                        </button>
+                    <div className="px-3 py-2 rounded-xl bg-purple-500/10 border border-purple-500/30 space-y-2 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-slate-700 dark:text-slate-200">
+                          <strong className="text-purple-700 dark:text-purple-300">Poprzednio:</strong>{' '}
+                          {cyst.prevDiameterMm ? `śr. ${cyst.prevDiameterMm} mm` : 'torbiel atypowa'}
+                          {cyst.prevWallThicknessMm ? ` · ściana ${cyst.prevWallThicknessMm} mm` : ''}
+                          {cyst.prevCategory ? ` · Kat. ${cyst.prevCategory}` : ''}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateCyst(cyst.id, {
+                                dynamics: cyst.prevCategory === '4A' ? 'stable_3m' : 'stable',
+                              })
+                            }
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                              cyst.dynamics === 'stable_3m' || cyst.dynamics === 'stable'
+                                ? 'glass-btn-active'
+                                : 'glass-btn'
+                            }`}
+                          >
+                            {cyst.prevCategory === '3' || cyst.prevCategory === '2'
+                              ? 'Stabilna (Kat. 2)'
+                              : cyst.prevCategory === '4B' || cyst.prevCategory === '4X'
+                              ? `Stabilna (Kat. ${cyst.prevCategory})`
+                              : 'Stabilna (Kat. 3)'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateCyst(cyst.id, { dynamics: 'growth' })}
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                              cyst.dynamics === 'growth'
+                                ? 'bg-rose-500/15 border border-rose-500/50 text-rose-700 dark:text-rose-200'
+                                : 'glass-btn'
+                            }`}
+                          >
+                            Progresja (4B)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateCyst(cyst.id, { dynamics: 'resolved' })}
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                              cyst.dynamics === 'resolved'
+                                ? 'bg-emerald-500/15 border border-emerald-500/50 text-emerald-700 dark:text-emerald-200'
+                                : 'glass-btn'
+                            }`}
+                          >
+                            Ustąpiła
+                          </button>
+                        </div>
                       </div>
+
+                      {cyst.history && cyst.history.length >= 2 && (
+                        <div className="flex flex-wrap items-center gap-1 text-[11px] pt-1 border-t border-purple-500/20">
+                          <span className="text-slate-500 dark:text-slate-400 font-medium mr-0.5">
+                            Historia ({cyst.history.length}):
+                          </span>
+                          {cyst.history.map((pt, hIdx) => (
+                            <span
+                              key={`${pt.label}_${hIdx}`}
+                              className="inline-flex items-center gap-1"
+                            >
+                              <span className="px-1.5 py-0.5 rounded-md bg-white/60 dark:bg-slate-900/50 border border-slate-900/10 dark:border-purple-200/15 font-mono tabular-nums text-slate-700 dark:text-slate-200">
+                                {pt.label}: {pt.diameterMm ? `${pt.diameterMm} mm` : '?'}
+                                {pt.wallThicknessMm ? ` (śc. ${pt.wallThicknessMm})` : ''}
+                              </span>
+                              {hIdx < cyst.history!.length - 1 && (
+                                <span className="text-slate-400">→</span>
+                              )}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      {cyst.longitudinalAlert && (
+                        <div className="px-2.5 py-1 rounded-lg bg-amber-500/12 border border-amber-500/35 text-[11px] font-medium text-amber-800 dark:text-amber-200">
+                          {cyst.longitudinalAlert}
+                        </div>
+                      )}
                     </div>
                   )}
 

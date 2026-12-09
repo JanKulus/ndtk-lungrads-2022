@@ -163,16 +163,17 @@ export function evaluateSingleNodule(nodule: LungNodule, index: number): EntityA
     };
   }
 
-  // Check if auto-growing from prevMeanMm in follow-up (> 1.5 mm within <= 12m)
+  // Check if auto-growing from prevMeanMm in follow-up (> 1.5 mm within <= 12m, rounded to 0.1 mm to avoid IEEE-754 drift)
   let effectiveDynamics = nodule.dynamics;
   const prevMean = parseDecimal(nodule.prevMeanMm);
+  const roundedDelta =
+    mean !== null && prevMean !== null ? Math.round((mean - prevMean) * 10) / 10 : null;
   if (
     effectiveDynamics !== 'growing' &&
     effectiveDynamics !== 'slow_growth' &&
     effectiveDynamics !== 'new' &&
-    mean !== null &&
-    prevMean !== null &&
-    mean - prevMean > 1.5 &&
+    roundedDelta !== null &&
+    roundedDelta > 1.5 &&
     (intervalMonths === null || intervalMonths <= 12)
   ) {
     effectiveDynamics = 'growing';
@@ -277,6 +278,9 @@ export function evaluateSingleNodule(nodule: LungNodule, index: number): EntityA
         cat = '4B';
         reason = `Guzek częściowo lity z nową/rosnącą komponentą litą ≥4 mm (${formatMm(solid)} mm) -> Kat. 4B.`;
       }
+    } else if (effectiveDynamics === 'slow_growth') {
+      cat = '4B';
+      reason = 'Powolny wzrost guzka częściowo litego w kolejnych badaniach (Kat. 4B).';
     } else if (effectiveDynamics === 'new') {
       if (total < 6.0 && solid < 4.0) {
         cat = '3';
@@ -292,14 +296,23 @@ export function evaluateSingleNodule(nodule: LungNodule, index: number): EntityA
       if (nodule.prevCategory === '3' && (intervalMonths === null || intervalMonths >= 6)) {
         cat = '2';
         reason = 'Stepped management: guzek częściowo lity Kat. 3 stabilny ≥6 mies. -> Kat. 2.';
+      } else if (nodule.prevCategory === '3' && intervalMonths !== null && intervalMonths < 6) {
+        cat = '3';
+        reason = `Guzek częściowo lity stabilny, jednak odstęp <6 mies. (${intervalMonths} mies.) -> utrzymano Kat. 3.`;
       } else if (nodule.prevCategory === '4A' && (intervalMonths === null || intervalMonths >= 3)) {
         cat = '3';
         reason = 'Stepped management: guzek częściowo lity Kat. 4A stabilny ≥3 mies. -> Kat. 3.';
+      } else if (nodule.prevCategory === '4A' && intervalMonths !== null && intervalMonths < 3) {
+        cat = '4A';
+        reason = `Guzek częściowo lity stabilny, jednak odstęp <3 mies. (${intervalMonths} mies.) -> utrzymano Kat. 4A.`;
       } else if (nodule.prevCategory === '2') {
         cat = '2';
-        reason = 'Guzek częściowo lity stabilny (Kat. 2).';
+        reason = 'Guzek częściowo lity stabilny (poprzednio Kat. 2 -> Kat. 2).';
+      } else if (nodule.prevCategory === '4B' || nodule.prevCategory === '4X') {
+        cat = nodule.prevCategory;
+        reason = `Guzek częściowo lity stabilny przy poprzedniej Kat. ${nodule.prevCategory} — wymaga weryfikacji klinicznej.`;
       } else {
-        // Fallback by size
+        // Fallback by size when no previous category is specified
         if (total < 6.0) {
           cat = '2';
           reason = `Guzek częściowo lity o wymiarze całkowitym <6 mm (${formatMm(total)} mm) -> Kat. 2.`;
@@ -315,27 +328,37 @@ export function evaluateSingleNodule(nodule: LungNodule, index: number): EntityA
         }
       }
     } else {
-      // Baseline / growing total without explicit solidCompDynamics override
+      // Baseline, shrinking, or growing total diameter without solid component growth
+      const prefix =
+        effectiveDynamics === 'growing'
+          ? 'Guzek częściowo lity (wzrost wymiaru całkowitego, komponenta lita bez zmian)'
+          : effectiveDynamics === 'shrinking'
+          ? 'Guzek częściowo lity (zmniejszenie wymiaru)'
+          : 'Wyjściowy guzek częściowo lity';
       if (total < 6.0) {
         cat = '2';
-        reason = `Wyjściowy guzek częściowo lity <6 mm (${formatMm(total)} mm) -> Kat. 2.`;
+        reason = `${prefix}, całość <6 mm (${formatMm(total)} mm) -> Kat. 2.`;
       } else if (solid < 6.0) {
         cat = '3';
-        reason = `Wyjściowy guzek częściowo lity ≥6 mm z komponentą litą <6 mm (${formatMm(solid)} mm) -> Kat. 3.`;
+        reason = `${prefix}, całość ≥6 mm z komponentą litą <6 mm (${formatMm(solid)} mm) -> Kat. 3.`;
       } else if (solid < 8.0) {
         cat = '4A';
-        reason = `Wyjściowy guzek częściowo lity z komponentą litą 6–<8 mm (${formatMm(solid)} mm) -> Kat. 4A.`;
+        reason = `${prefix} z komponentą litą 6–<8 mm (${formatMm(solid)} mm) -> Kat. 4A.`;
       } else {
         cat = '4B';
-        reason = `Wyjściowy guzek częściowo lity z komponentą litą ≥8 mm (${formatMm(solid)} mm) -> Kat. 4B.`;
+        reason = `${prefix} z komponentą litą ≥8 mm (${formatMm(solid)} mm) -> Kat. 4B.`;
       }
     }
 
     let escalatedTo4X = false;
     if (nodule.margins === 'spikularne') {
-      cat = '4X';
-      escalatedTo4X = true;
-      reason += ' Brzegi spikularne -> eskalacja do Kat. 4X.';
+      if (SEVERITY_RANK[cat] >= SEVERITY_RANK['3']) {
+        cat = '4X';
+        escalatedTo4X = true;
+        reason += ' Brzegi spikularne przy Kat. ≥3 -> eskalacja do Kat. 4X.';
+      } else {
+        reason += ' Uwaga: brzegi spikularne (wg ACR v2022 Kat. 4X dotyczy zmian ≥Kat. 3 — rozważ ocenę indywidualną).';
+      }
     }
 
     return {
@@ -357,9 +380,13 @@ export function evaluateSingleNodule(nodule: LungNodule, index: number): EntityA
   let escalatedTo4X = false;
 
   if (nodule.margins === 'spikularne') {
-    cat = '4X';
-    escalatedTo4X = true;
-    reason += ' Brzegi spikularne -> eskalacja do Kat. 4X.';
+    if (SEVERITY_RANK[cat] >= SEVERITY_RANK['3']) {
+      cat = '4X';
+      escalatedTo4X = true;
+      reason += ' Brzegi spikularne przy Kat. ≥3 -> eskalacja do Kat. 4X.';
+    } else {
+      reason += ' Uwaga: brzegi spikularne (wg ACR v2022 Kat. 4X dotyczy zmian ≥Kat. 3 — rozważ ocenę indywidualną).';
+    }
   }
 
   return {
@@ -401,28 +428,7 @@ export function evaluateAtypicalCyst(cyst: AtypicalCyst, index: number): EntityA
     };
   }
 
-  if (
-    cyst.dynamics === 'stable_3m' ||
-    (cyst.dynamics === 'stable' && cyst.prevCategory === '4A' && (intervalMonths === null || intervalMonths >= 3))
-  ) {
-    return {
-      code,
-      entityId: cyst.id,
-      category: '3',
-      reason: 'Stepped management: torbiel atypowa Kat. 4A stabilna po ≥3 mies. -> spadek do Kat. 3.',
-    };
-  }
-
-  if (cyst.dynamics === 'stable' && cyst.prevCategory === '3' && (intervalMonths === null || intervalMonths >= 6)) {
-    return {
-      code,
-      entityId: cyst.id,
-      category: '2',
-      reason: 'Stepped management: torbiel atypowa Kat. 3 stabilna po ≥6 mies. -> spadek do Kat. 2.',
-    };
-  }
-
-  // Baseline or new atypical cyst (thick-walled >=2mm or multilocular)
+  // High-risk mural nodule >= 8 mm or prior 4B/4X must NOT auto-step-down
   if ((cyst.muralNodule === 'lity' || cyst.muralNodule === 'part_solid') && muralMm >= 8.0) {
     return {
       code,
@@ -432,6 +438,65 @@ export function evaluateAtypicalCyst(cyst: AtypicalCyst, index: number): EntityA
     };
   }
 
+  if (
+    (cyst.dynamics === 'stable' || cyst.dynamics === 'stable_3m') &&
+    (cyst.prevCategory === '4B' || cyst.prevCategory === '4X')
+  ) {
+    return {
+      code,
+      entityId: cyst.id,
+      category: cyst.prevCategory,
+      reason: `Torbiel atypowa stabilna przy poprzedniej Kat. ${cyst.prevCategory} — wymaga weryfikacji klinicznej.`,
+    };
+  }
+
+  if (cyst.dynamics === 'stable' && cyst.prevCategory === '2') {
+    return {
+      code,
+      entityId: cyst.id,
+      category: '2',
+      reason: 'Stepped management: torbiel atypowa stabilna (poprzednio Kat. 2 -> utrzymano Kat. 2).',
+    };
+  }
+
+  if (cyst.dynamics === 'stable' && cyst.prevCategory === '3') {
+    if (intervalMonths === null || intervalMonths >= 6) {
+      return {
+        code,
+        entityId: cyst.id,
+        category: '2',
+        reason: 'Stepped management: torbiel atypowa Kat. 3 stabilna po ≥6 mies. -> spadek do Kat. 2.',
+      };
+    }
+    return {
+      code,
+      entityId: cyst.id,
+      category: '3',
+      reason: `Torbiel atypowa stabilna, jednak odstęp <6 mies. (${intervalMonths} mies.) -> utrzymano Kat. 3.`,
+    };
+  }
+
+  if (
+    cyst.dynamics === 'stable_3m' ||
+    (cyst.dynamics === 'stable' && cyst.prevCategory === '4A')
+  ) {
+    if (intervalMonths === null || intervalMonths >= 3) {
+      return {
+        code,
+        entityId: cyst.id,
+        category: '3',
+        reason: 'Stepped management: torbiel atypowa Kat. 4A stabilna po ≥3 mies. -> spadek do Kat. 3.',
+      };
+    }
+    return {
+      code,
+      entityId: cyst.id,
+      category: '4A',
+      reason: `Torbiel atypowa stabilna, jednak odstęp <3 mies. (${intervalMonths} mies.) -> utrzymano Kat. 4A.`,
+    };
+  }
+
+  // Baseline or new atypical cyst (thick-walled >=2mm or multilocular)
   return {
     code,
     entityId: cyst.id,

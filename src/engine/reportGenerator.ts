@@ -203,6 +203,12 @@ function describeNoduleLine(
     if (nodule.vdtDays.trim()) {
       compParts.push(`VDT ${nodule.vdtDays.trim()} dni`);
     }
+    if (
+      nodule.longitudinalVdtDays?.trim() &&
+      nodule.longitudinalVdtDays.trim() !== nodule.vdtDays.trim()
+    ) {
+      compParts.push(`VDT od wyjściowego ${nodule.longitudinalVdtDays.trim()} dni`);
+    }
     if (nodule.prevCategory) {
       compParts.push(`poprzednio Kat. ${nodule.prevCategory}`);
     }
@@ -310,7 +316,7 @@ function describeAirwayNodule(airway: AirwayNodule, index: number, cat: string):
     : ', bez zawartości powietrza';
   const dynTxt =
     airway.dynamics === 'persistent_3m'
-      ? ', utrzymuje się w badaniu kontrolnym po 3 mies.'
+      ? ', utrzymuje się w badaniu kontrolnym'
       : airway.dynamics === 'new'
       ? ', zmiana nowa'
       : '';
@@ -419,7 +425,7 @@ export function generatePlainTextReport(
       } else if (state.technique.previousCategory) {
         parts.push(`badaniem poprzednim (Lung-RADS ${state.technique.previousCategory})`);
       }
-      if (baseDate) {
+      if (baseDate && baseDate !== prevDate) {
         parts.push(`badaniem wyjściowym z dnia ${baseDate}`);
       }
       let compLine =
@@ -497,7 +503,7 @@ export function generatePlainTextReport(
           const cat = evaluation.entityAssessments[nodule.id]?.category || '2';
           lines.push(...describeNoduleLine(nodule, idx, true, cat));
         });
-      } else {
+      } else if (existingOrBaselineNodules.length > 0) {
         lines.push('Nowe guzki: brak.');
       }
     }

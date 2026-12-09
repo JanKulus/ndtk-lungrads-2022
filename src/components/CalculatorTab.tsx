@@ -193,7 +193,7 @@ export function CalculatorTab() {
                 >
                   <option value="gladkie">Gładkie</option>
                   <option value="platowate">Płatowate</option>
-                  <option value="spikularne">Spikularne (-&gt; 4X)</option>
+                  <option value="spikularne">Spikularne (-&gt; 4X przy ≥Kat. 3)</option>
                 </select>
               </div>
             </div>
@@ -467,12 +467,18 @@ export function CalculatorTab() {
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">VDT</div>
                     <div
                       className={`text-base font-mono font-semibold tabular-nums ${
-                        vdtResult.vdt !== null && vdtResult.vdt < 400
+                        vdtResult.vdt !== null && vdtResult.vdt < 30
+                          ? 'text-violet-700 dark:text-violet-300'
+                          : vdtResult.vdt !== null && vdtResult.vdt <= 400
                           ? 'text-rose-700 dark:text-rose-300'
                           : 'text-emerald-700 dark:text-emerald-300'
                       }`}
                     >
-                      {vdtResult.vdt !== null ? `${vdtResult.vdt} dni` : 'brak wzrostu'}
+                      {vdtResult.vdt !== null
+                        ? vdtResult.vdt < 30
+                          ? `${vdtResult.vdt} dni (tło zapalne?)`
+                          : `${vdtResult.vdt} dni`
+                        : 'brak wzrostu'}
                     </div>
                   </div>
                 </div>

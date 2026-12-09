@@ -53,11 +53,13 @@ export function PhraseConfigModal({
           return;
         }
         const valid = items.every(
-          (it: Record<string, unknown>) =>
-            typeof it.id === 'string' &&
-            typeof it.section === 'string' &&
-            typeof it.label === 'string' &&
-            typeof it.reportText === 'string'
+          (it: unknown): it is Record<string, unknown> =>
+            it !== null &&
+            typeof it === 'object' &&
+            typeof (it as Record<string, unknown>).id === 'string' &&
+            typeof (it as Record<string, unknown>).section === 'string' &&
+            typeof (it as Record<string, unknown>).label === 'string' &&
+            typeof (it as Record<string, unknown>).reportText === 'string'
         );
         if (!valid) {
           setFeedback({
@@ -66,7 +68,7 @@ export function PhraseConfigModal({
           });
           return;
         }
-        onReplaceCatalog(items as CatalogItem[]);
+        onReplaceCatalog(items as unknown as CatalogItem[]);
         setFeedback({
           type: 'ok',
           text: `Wgrano ${items.length} fraz i zapisano lokalnie w przeglądarce.`,

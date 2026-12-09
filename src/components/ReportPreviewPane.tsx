@@ -65,6 +65,7 @@ function getInitialReportFontSize(): ReportFontSize {
 
 interface ReportPreviewPaneProps {
   evaluation: LungRadsEvaluation;
+  customRecommendation?: string;
   warnings: QaWarning[];
   reportText: string;
   isManuallyEdited: boolean;
@@ -113,6 +114,7 @@ const CAT_CARD_TONE: Record<LungRadsCategory, { border: string; bg: string; badg
 
 export function ReportPreviewPane({
   evaluation,
+  customRecommendation,
   warnings,
   reportText,
   isManuallyEdited,
@@ -135,6 +137,7 @@ export function ReportPreviewPane({
   const selectedSizeClass = REPORT_FONT_SIZES[selectedSizeIndex]?.className ?? 'text-[13px]';
   const tone = CAT_CARD_TONE[evaluation.finalCategory];
   const errorCount = warnings.filter((w) => w.severity === 'error').length;
+  const effectiveRecommendation = customRecommendation?.trim() || evaluation.recommendation;
 
   useEffect(() => {
     try {
@@ -239,8 +242,10 @@ export function ReportPreviewPane({
             </div>
 
             <div className="text-xs text-slate-800 dark:text-slate-100 leading-snug pt-0.5">
-              <span className="text-slate-500 dark:text-slate-400">Zalecenie SIMP: </span>
-              {evaluation.recommendation}
+              <span className="text-slate-500 dark:text-slate-400">
+                {customRecommendation?.trim() ? 'Zalecenie (własne): ' : 'Zalecenie SIMP: '}
+              </span>
+              {effectiveRecommendation}
             </div>
           </div>
 
@@ -426,7 +431,7 @@ export function ReportPreviewPane({
               </span>
               <span className="text-xs text-slate-400 hidden md:inline">·</span>
               <span className="text-xs text-slate-700 dark:text-slate-200 truncate max-w-xl hidden md:inline">
-                {evaluation.recommendation}
+                {effectiveRecommendation}
               </span>
               {isManuallyEdited && (
                 <span className="text-xs text-amber-700 dark:text-amber-300">

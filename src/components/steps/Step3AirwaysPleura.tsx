@@ -114,35 +114,64 @@ export function Step3AirwaysPleura({
                   </div>
 
                   {airway.importedFromPrior && (
-                    <div className="px-3 py-2 rounded-xl bg-sky-500/10 border border-sky-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="text-slate-700 dark:text-slate-200">
-                        <strong className="text-sky-700 dark:text-sky-300">Z poprzedniego:</strong>{' '}
-                        {airway.prevSizeMm ? `${airway.prevSizeMm} mm` : 'zmiana wewnątrzoskrzelowa'}
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => updateAirway(airway.id, { dynamics: 'persistent_3m' })}
-                          className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
-                            airway.dynamics === 'persistent_3m'
-                              ? 'bg-rose-500/15 border border-rose-500/50 text-rose-700 dark:text-rose-200'
-                              : 'glass-btn'
-                          }`}
-                        >
-                          Utrzymuje się (-&gt; 4B)
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => updateAirway(airway.id, { dynamics: 'resolved' })}
-                          className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
-                            airway.dynamics === 'resolved'
-                              ? 'bg-emerald-500/15 border border-emerald-500/50 text-emerald-700 dark:text-emerald-200'
-                              : 'glass-btn'
-                          }`}
-                        >
-                          Ustąpiła
-                        </button>
+                    <div className="px-3 py-2 rounded-xl bg-sky-500/10 border border-sky-500/30 space-y-2 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-slate-700 dark:text-slate-200">
+                          <strong className="text-sky-700 dark:text-sky-300">Z poprzedniego:</strong>{' '}
+                          {airway.prevSizeMm ? `${airway.prevSizeMm} mm` : 'zmiana wewnątrzoskrzelowa'}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => updateAirway(airway.id, { dynamics: 'persistent_3m' })}
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                              airway.dynamics === 'persistent_3m'
+                                ? 'bg-rose-500/15 border border-rose-500/50 text-rose-700 dark:text-rose-200'
+                                : 'glass-btn'
+                            }`}
+                          >
+                            Utrzymuje się (-&gt; 4B)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateAirway(airway.id, { dynamics: 'resolved' })}
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                              airway.dynamics === 'resolved'
+                                ? 'bg-emerald-500/15 border border-emerald-500/50 text-emerald-700 dark:text-emerald-200'
+                                : 'glass-btn'
+                            }`}
+                          >
+                            Ustąpiła
+                          </button>
+                        </div>
                       </div>
+
+                      {airway.history && airway.history.length >= 2 && (
+                        <div className="flex flex-wrap items-center gap-1 text-[11px] pt-1 border-t border-sky-500/20">
+                          <span className="text-slate-500 dark:text-slate-400 font-medium mr-0.5">
+                            Historia ({airway.history.length}):
+                          </span>
+                          {airway.history.map((pt, hIdx) => (
+                            <span
+                              key={`${pt.label}_${hIdx}`}
+                              className="inline-flex items-center gap-1"
+                            >
+                              <span className="px-1.5 py-0.5 rounded-md bg-white/60 dark:bg-slate-900/50 border border-slate-900/10 dark:border-sky-200/15 font-mono tabular-nums text-slate-700 dark:text-slate-200">
+                                {pt.label}: {pt.sizeMm ? `${pt.sizeMm} mm` : 'obecna'}
+                              </span>
+                              {hIdx < airway.history!.length - 1 && (
+                                <span className="text-slate-400">→</span>
+                              )}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      {airway.longitudinalAlert && (
+                        <div className="px-2.5 py-1 rounded-lg bg-rose-500/12 border border-rose-500/40 text-[11px] font-medium text-rose-800 dark:text-rose-200">
+                          {airway.longitudinalAlert}
+                        </div>
+                      )}
                     </div>
                   )}
 

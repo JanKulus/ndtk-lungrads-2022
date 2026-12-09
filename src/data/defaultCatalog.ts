@@ -93,7 +93,7 @@ export const DEFAULT_CATALOG: CatalogItem[] = [
     id: 'lung_dependent_changes',
     section: 'lungs',
     label: 'Zagęszczenia grawitacyjne (hipostatyczne)',
-    reportText: 'dyskrętne zagęszczenia grawitacyjne w grzbietowych partiach płatów dolnych',
+    reportText: 'dyskretne zagęszczenia grawitacyjne w grzbietowych partiach płatów dolnych',
     triggersS: false,
   },
   {

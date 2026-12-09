@@ -17,12 +17,18 @@ import { loadCatalogFromStorage, saveCatalogToStorage } from './data/defaultCata
 import { createInitialReportState, evaluateReport } from './engine/lungRads2022';
 import {
   computeIntervalFromDate,
-  parsePriorReportText,
+  parseMultiplePriorReports,
   recalculateNoduleMetrics,
 } from './engine/priorReportParser';
 import { generatePlainTextReport } from './engine/reportGenerator';
 import { validateReportPreRis } from './engine/validator';
-import { CatalogItem, MainTab, ReportState, TechniqueState } from './types/ndtk';
+import {
+  CatalogItem,
+  MainTab,
+  PriorExamInput,
+  ReportState,
+  TechniqueState,
+} from './types/ndtk';
 
 const THEME_STORAGE_KEY = 'ndtk_theme_v1';
 
@@ -189,24 +195,30 @@ export default function App() {
   const handleTechniqueChange = (patch: Partial<TechniqueState>) => {
     setState((prev) => {
       const nextTech = { ...prev.technique, ...patch };
-      const dateChanged =
+      const prevDateChanged =
         patch.previousExamDate !== undefined &&
         patch.previousExamDate !== prev.technique.previousExamDate;
+      const baseDateChanged =
+        patch.baselineExamDate !== undefined &&
+        patch.baselineExamDate !== prev.technique.baselineExamDate;
 
-      if (!dateChanged) {
+      if (!prevDateChanged && !baseDateChanged) {
         return { ...prev, technique: nextTech };
       }
 
       const intervalCalc = computeIntervalFromDate(nextTech.previousExamDate);
       const nextNodules = prev.nodules.map((n) =>
         recalculateNoduleMetrics(n, nextTech.previousExamDate, {
-          syncInterval: true,
+          syncInterval: prevDateChanged,
           autoDynamics: true,
+          baselineExamDateIso: nextTech.baselineExamDate,
         })
       );
-      const nextCysts = prev.cysts.map((c) =>
-        intervalCalc ? { ...c, intervalMonths: intervalCalc.monthsFormatted } : c
-      );
+      const nextCysts = prevDateChanged
+        ? prev.cysts.map((c) =>
+            intervalCalc ? { ...c, intervalMonths: intervalCalc.monthsFormatted } : c
+          )
+        : prev.cysts;
 
       return {
         ...prev,
@@ -217,16 +229,15 @@ export default function App() {
     });
   };
 
-  const handleImportPriorReport = (
-    rawText: string,
-    manualPrevDateIso: string
+  const handleImportPriorReports = (
+    exams: PriorExamInput[]
   ): { ok: boolean; message?: string } => {
-    const parsed = parsePriorReportText(rawText, catalog, manualPrevDateIso);
+    const parsed = parseMultiplePriorReports(exams, catalog);
     if (!parsed.recognizedAnything) {
       return {
         ok: false,
         message:
-          'Nie znaleziono w tekście kategorii Lung-RADS ani guzków z poprzedniego opisu. Wklej pełną treść opisu wygenerowanego w tej aplikacji.',
+          'Nie znaleziono we wklejonych opisach kategorii Lung-RADS ani guzków. Wklej pełną treść opisów wygenerowanych w tej aplikacji.',
       };
     }
     setState(parsed.nextState);
@@ -341,7 +352,7 @@ export default function App() {
                       technique={state.technique}
                       priorImportSummary={state.priorImportSummary}
                       onChange={handleTechniqueChange}
-                      onImportPriorReport={handleImportPriorReport}
+                      onImportPriorReports={handleImportPriorReports}
                       onClearPriorImport={handleResetAllNormal}
                       onGoToLungsStep={() => setActiveStep(2)}
                     />
@@ -453,6 +464,7 @@ export default function App() {
             <div className="h-full min-h-0 overflow-hidden">
               <ReportPreviewPane
                 evaluation={evaluation}
+                customRecommendation={state.customRecommendation}
                 warnings={qaWarnings}
                 reportText={displayedReport}
                 isManuallyEdited={manualText !== null}

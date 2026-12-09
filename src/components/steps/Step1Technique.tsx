@@ -5,12 +5,20 @@ import {
   ChevronDown,
   ChevronUp,
   ClipboardPaste,
+  History,
+  Plus,
   RotateCcw,
+  Trash2,
 } from 'lucide-react';
-import { computeIntervalFromDate } from '../../engine/priorReportParser';
+import {
+  computeIntervalFromDate,
+  formatIsoToPolishDate,
+  inspectPriorExamSnippet,
+} from '../../engine/priorReportParser';
 import {
   FollowupType,
   LungRadsCategory,
+  PriorExamInput,
   PriorImportSummary,
   TechniqueState,
   TechnicalQuality,
@@ -20,7 +28,7 @@ interface Step1TechniqueProps {
   technique: TechniqueState;
   priorImportSummary: PriorImportSummary | null;
   onChange: (patch: Partial<TechniqueState>) => void;
-  onImportPriorReport: (rawText: string, manualPrevDateIso: string) => {
+  onImportPriorReports: (exams: PriorExamInput[]) => {
     ok: boolean;
     message?: string;
   };
@@ -30,45 +38,67 @@ interface Step1TechniqueProps {
 
 const CATEGORIES: LungRadsCategory[] = ['0', '1', '2', '3', '4A', '4B', '4X'];
 
+function createEmptyExamSlot(): PriorExamInput {
+  return {
+    id: `exam_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    examDateIso: '',
+    rawText: '',
+  };
+}
+
 export function Step1Technique({
   technique,
   priorImportSummary,
   onChange,
-  onImportPriorReport,
+  onImportPriorReports,
   onClearPriorImport,
   onGoToLungsStep,
 }: Step1TechniqueProps) {
   const [importOpen, setImportOpen] = useState(false);
-  const [pasteText, setPasteText] = useState('');
-  const [pasteDate, setPasteDate] = useState('');
+  const [examSlots, setExamSlots] = useState<PriorExamInput[]>(() => [createEmptyExamSlot()]);
   const [importError, setImportError] = useState('');
 
   const intervalInfo = technique.previousExamDate
     ? computeIntervalFromDate(technique.previousExamDate)
     : null;
 
+  const filledCount = examSlots.filter((s) => s.rawText.trim().length > 0).length;
+
+  const updateSlot = (id: string, patch: Partial<PriorExamInput>) => {
+    setExamSlots((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+    if (importError) setImportError('');
+  };
+
+  const addExamSlot = () => {
+    setExamSlots((prev) => [...prev, createEmptyExamSlot()]);
+  };
+
+  const removeExamSlot = (id: string) => {
+    setExamSlots((prev) => (prev.length > 1 ? prev.filter((s) => s.id !== id) : prev));
+  };
+
   const handleImportSubmit = () => {
-    if (!pasteText.trim()) {
-      setImportError('Wklej treść poprzedniego opisu wygenerowanego w tej aplikacji.');
+    const filled = examSlots.filter((s) => s.rawText.trim().length > 0);
+    if (filled.length === 0) {
+      setImportError('Wklej treść co najmniej jednego poprzedniego opisu z systemu RIS.');
       return;
     }
-    const res = onImportPriorReport(pasteText, pasteDate);
+    const res = onImportPriorReports(filled);
     if (!res.ok) {
       setImportError(
         res.message ||
-          'Nie rozpoznano danych Lung-RADS ani guzków w wklejonym tekście. Sprawdź, czy skopiowano cały opis.'
+          'Nie rozpoznano danych Lung-RADS ani guzków we wklejonych opisach. Sprawdź, czy skopiowano pełną treść opisu.'
       );
       return;
     }
     setImportError('');
-    setPasteText('');
-    setPasteDate('');
+    setExamSlots([createEmptyExamSlot()]);
     setImportOpen(false);
   };
 
   return (
     <div className="space-y-5">
-      {/* Prior Report Paste & Import Panel */}
+      {/* Multi-Exam Prior Report Paste & Longitudinal Import Panel */}
       <div className="rounded-2xl glass-card overflow-hidden">
         <button
           type="button"
@@ -81,11 +111,11 @@ export function Step1Technique({
             </span>
             <div className="min-w-0">
               <div className="text-[13px] font-semibold text-slate-900 dark:text-slate-50">
-                Wklej poprzedni opis z RIS (automatyczne badanie kontrolne)
+                Wklej poprzednie opisy z RIS (1 lub wiele badań — analiza dynamiki)
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                Wczyta guzki (I, II…), torbiele, oskrzela, poprzednią kategorię i znane znaleziska S
-                — 100% lokalnie
+                Chronologiczna historia guzków, wykrywanie powolnego wzrostu (Kat. 4B), VDT od
+                wyjściowego i znanych zmian S — 100% lokalnie
               </div>
             </div>
           </div>
@@ -97,39 +127,85 @@ export function Step1Technique({
         </button>
 
         {importOpen && (
-          <div className="px-4 pb-4 pt-2 border-t border-slate-900/10 dark:border-sky-200/12 space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-              <div className="sm:col-span-5 space-y-1">
-                <label className="block text-xs text-slate-600 dark:text-slate-400">
-                  Data poprzedniego badania (opcjonalnie, do VDT i odstępu)
-                </label>
-                <input
-                  type="date"
-                  value={pasteDate}
-                  onChange={(e) => setPasteDate(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs font-mono tabular-nums rounded-xl glass-input"
-                />
-              </div>
-              <div className="sm:col-span-7 text-[11px] text-slate-500 dark:text-slate-400 pb-1">
-                Jeśli data jest w nagłówku wklejonego tekstu („Data badania: DD.MM.RRRR”), zostanie
-                wykryta automatycznie. Możesz ją też dopisać później poniżej.
-              </div>
+          <div className="px-4 pb-4 pt-3 border-t border-slate-900/10 dark:border-sky-200/12 space-y-3">
+            <div className="text-[11.5px] text-slate-600 dark:text-slate-400 leading-relaxed">
+              Wklej jeden lub kilka wcześniejszych opisów NDTK w dowolnej kolejności — aplikacja
+              posortuje je chronologicznie po datach, połączy te same guzki między badaniami i
+              wykryje powolny wzrost w kolejnych badaniach.
             </div>
 
-            <div className="space-y-1">
-              <label className="block text-xs text-slate-600 dark:text-slate-400">
-                Treść poprzedniego opisu NDTK (Ctrl+V z RIS)
-              </label>
-              <textarea
-                rows={5}
-                value={pasteText}
-                onChange={(e) => {
-                  setPasteText(e.target.value);
-                  if (importError) setImportError('');
-                }}
-                placeholder="Wklej cały tekst poprzedniego opisu NDTK z systemu RIS…"
-                className="w-full px-3 py-2 text-xs font-mono leading-relaxed rounded-xl glass-input resize-y"
-              />
+            <div className="space-y-2.5">
+              {examSlots.map((slot, index) => {
+                const preview = inspectPriorExamSnippet(slot.rawText, slot.examDateIso);
+                return (
+                  <div
+                    key={slot.id}
+                    className="p-3 rounded-xl glass-subcard space-y-2.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                          Badanie poprzednie #{index + 1}
+                        </span>
+                        {preview.hasContent && preview.recognized && (
+                          <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/12 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300">
+                            {preview.detectedDateIso
+                              ? `${formatIsoToPolishDate(preview.detectedDateIso)} · `
+                              : ''}
+                            {preview.category ? `Kat. ${preview.category}` : 'Rozpoznano'}
+                            {` · guzki: ${preview.noduleCount}`}
+                            {preview.cystCount > 0 ? ` · T: ${preview.cystCount}` : ''}
+                            {preview.airwayCount > 0 ? ` · D: ${preview.airwayCount}` : ''}
+                          </span>
+                        )}
+                        {preview.hasContent && !preview.recognized && (
+                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/12 border border-amber-500/40 text-amber-700 dark:text-amber-300">
+                            Nie rozpoznano formatu NDTK
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <label className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                            Data:
+                          </label>
+                          <input
+                            type="date"
+                            value={slot.examDateIso}
+                            onChange={(e) =>
+                              updateSlot(slot.id, { examDateIso: e.target.value })
+                            }
+                            className="px-2 py-1 text-xs font-mono tabular-nums rounded-lg glass-input"
+                          />
+                        </div>
+                        {examSlots.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => removeExamSlot(slot.id)}
+                            title="Usuń to badanie"
+                            className="p-1 text-slate-400 hover:text-rose-500 transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <textarea
+                      rows={examSlots.length === 1 ? 5 : 3}
+                      value={slot.rawText}
+                      onChange={(e) => updateSlot(slot.id, { rawText: e.target.value })}
+                      placeholder={
+                        index === 0
+                          ? 'Wklej treść ostatniego (lub wyjściowego) opisu NDTK z RIS…'
+                          : 'Wklej treść kolejnego wcześniejszego opisu NDTK z RIS…'
+                      }
+                      className="w-full px-3 py-2 text-xs font-mono leading-relaxed rounded-xl glass-input resize-y"
+                    />
+                  </div>
+                );
+              })}
             </div>
 
             {importError && (
@@ -138,41 +214,57 @@ export function Step1Technique({
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <button
                 type="button"
-                onClick={() => {
-                  setPasteText('');
-                  setPasteDate('');
-                  setImportError('');
-                  setImportOpen(false);
-                }}
-                className="px-3 py-1.5 text-xs font-medium rounded-xl glass-btn"
+                onClick={addExamSlot}
+                className="px-3 py-1.5 text-xs font-semibold rounded-xl glass-btn text-sky-700 dark:text-sky-300 border-sky-500/35 flex items-center gap-1.5"
               >
-                Anuluj
+                <Plus className="w-3.5 h-3.5" />
+                <span>Dodaj kolejne wcześniejsze badanie</span>
               </button>
-              <button
-                type="button"
-                onClick={handleImportSubmit}
-                className="px-4 py-1.5 text-xs font-semibold rounded-xl glass-primary-btn flex items-center gap-1.5"
-              >
-                <ClipboardPaste className="w-3.5 h-3.5" />
-                <span>Wczytaj do badania kontrolnego</span>
-              </button>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExamSlots([createEmptyExamSlot()]);
+                    setImportError('');
+                    setImportOpen(false);
+                  }}
+                  className="px-3 py-1.5 text-xs font-medium rounded-xl glass-btn"
+                >
+                  Anuluj
+                </button>
+                <button
+                  type="button"
+                  onClick={handleImportSubmit}
+                  className="px-4 py-1.5 text-xs font-semibold rounded-xl glass-primary-btn flex items-center gap-1.5"
+                >
+                  <ClipboardPaste className="w-3.5 h-3.5" />
+                  <span>
+                    {filledCount > 1
+                      ? `Analizuj i wczytaj (${filledCount} badania)`
+                      : 'Wczytaj do badania kontrolnego'}
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
         )}
 
-        {/* Active Import Confirmation Banner */}
+        {/* Active Import Confirmation Banner with Chronological Timeline */}
         {priorImportSummary && (
-          <div className="px-4 py-3 border-t border-emerald-500/30 bg-emerald-500/[0.08] space-y-2">
+          <div className="px-4 py-3 border-t border-emerald-500/30 bg-emerald-500/[0.08] space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-semibold text-emerald-800 dark:text-emerald-200">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <span>
-                  Wczytano poprzedni opis:
+                  {priorImportSummary.examCount > 1
+                    ? `Przeanalizowano ${priorImportSummary.examCount} badania:`
+                    : 'Wczytano poprzedni opis:'}
                   {priorImportSummary.previousCategory &&
-                    ` Kat. ${priorImportSummary.previousCategory}`}
+                    ` ost. Kat. ${priorImportSummary.previousCategory}`}
                   {` · guzki: ${priorImportSummary.noduleCount}`}
                   {priorImportSummary.cystCount > 0 &&
                     ` · torbiele: ${priorImportSummary.cystCount}`}
@@ -205,6 +297,24 @@ export function Step1Technique({
                 </button>
               </div>
             </div>
+
+            {priorImportSummary.examTimeline.length >= 2 && (
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] pl-6">
+                <History className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+                {priorImportSummary.examTimeline.map((pt, idx) => (
+                  <span key={`${pt.dateLabel}_${idx}`} className="inline-flex items-center gap-1.5">
+                    <span className="px-2 py-0.5 rounded-full glass-subcard font-mono text-slate-700 dark:text-slate-200">
+                      {pt.dateLabel}
+                      {pt.category ? ` (Kat. ${pt.category})` : ''}
+                    </span>
+                    <span className="text-slate-400">→</span>
+                  </span>
+                ))}
+                <span className="px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/40 font-semibold text-sky-700 dark:text-sky-200">
+                  Dzisiaj
+                </span>
+              </div>
+            )}
 
             {priorImportSummary.notes.length > 0 && (
               <ul className="text-[11px] text-slate-700 dark:text-slate-300 space-y-0.5 pl-6 list-disc">
