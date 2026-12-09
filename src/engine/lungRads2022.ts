@@ -691,11 +691,22 @@ export function evaluateReport(state: ReportState, catalog: CatalogItem[]): Lung
     });
   };
 
-  if (state.emphysema === 'moderate_severe') {
+  if (
+    state.emphysema === 'moderate' ||
+    state.emphysema === 'confluent' ||
+    state.emphysema === 'advanced' ||
+    state.emphysema === 'moderate_severe'
+  ) {
+    const emphLabelMap: Record<string, string> = {
+      moderate: 'umiarkowana rozedma płuc (Fleischner)',
+      confluent: 'zlewająca się rozedma płuc (Fleischner)',
+      advanced: 'zaawansowana destrukcyjna rozedma płuc (Fleischner)',
+      moderate_severe: 'umiarkowana / ciężka rozedma płuc',
+    };
     pushS(
       's_emphysema',
       'Płuca',
-      'umiarkowana / ciężka rozedma płuc',
+      emphLabelMap[state.emphysema] || 'umiarkowana / ciężka rozedma płuc',
       'wskazana ocena pulmonologiczna i spirometria'
     );
   }
@@ -752,10 +763,13 @@ export function evaluateReport(state: ReportState, catalog: CatalogItem[]): Lung
   }
 
   if (state.cacGrade === 'moderate' || state.cacGrade === 'severe') {
+    const agSuffix = state.cacAgatstonScore.trim()
+      ? `, Agatston ${state.cacAgatstonScore.trim()} pkt`
+      : '';
     const gradeLabel =
       state.cacGrade === 'severe'
-        ? 'ciężkie zwapnienia w tętnicach wieńcowych'
-        : 'umiarkowane zwapnienia w tętnicach wieńcowych';
+        ? `ciężkie zwapnienia w tętnicach wieńcowych (CAC 3${agSuffix})`
+        : `umiarkowane zwapnienia w tętnicach wieńcowych (CAC 2${agSuffix})`;
     pushS(
       's_cac',
       'Serce i naczynia',
@@ -894,9 +908,11 @@ export function evaluateReport(state: ReportState, catalog: CatalogItem[]): Lung
 }
 
 export function createInitialReportState(): ReportState {
+  const todayIso = new Date().toISOString().slice(0, 10);
   return {
     technique: {
       templateMode: 'baseline',
+      examDateIso: todayIso,
       baselinePriorDate: '',
       followupType: 'annual',
       annualRoundNumber: '2',
@@ -934,6 +950,7 @@ export function createInitialReportState(): ReportState {
     thyroid: 'normal',
     thyroidDetail: '',
     cacGrade: 'none',
+    cacAgatstonScore: '',
     cacDetail: '',
     pericardialEffusion: 'none',
     pericardialThicknessMm: '',
@@ -953,6 +970,7 @@ export function createInitialReportState(): ReportState {
     manualCategoryOverride: '',
     excludedSIds: [],
     alwaysIncludeBonesAndAbdomen: true,
+    includeNoduleTrendTable: false,
     customRecommendation: '',
     customConclusionNote: '',
     selectedCatalogIds: [],

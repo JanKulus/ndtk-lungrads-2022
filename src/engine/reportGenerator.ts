@@ -354,6 +354,68 @@ function formatClauseList(clauses: string[]): string {
     .join(' ');
 }
 
+export function buildNoduleDynamicsTableText(
+  state: ReportState,
+  evaluation: LungRadsEvaluation
+): string {
+  const activeNodules = state.nodules.filter(
+    (n) => !n.resolvedInflammatory && n.dynamics !== 'resolved'
+  );
+  if (activeNodules.length === 0) return '';
+
+  const rows: string[] = [];
+  activeNodules.forEach((nodule) => {
+    const idx = state.nodules.findIndex((x) => x.id === nodule.id);
+    const code = toRoman(idx + 1);
+    const loc = nodule.locationCode.trim() || 'brak lok.';
+    const currMean = computeMeanDiameter(nodule.longAxisMm, nodule.shortAxisMm);
+    const currMeanStr = currMean !== null ? `${formatMm(currMean)} mm` : '—';
+    const currVolStr = nodule.volumeMm3.trim() ? ` (${nodule.volumeMm3.trim()} mm³)` : '';
+    const cat = evaluation.entityAssessments[nodule.id]?.category || '2';
+
+    const points: string[] = [];
+    if (nodule.history && nodule.history.length > 0) {
+      nodule.history.forEach((pt) => {
+        if (pt.resolved) return;
+        const m = pt.meanMm ? `${pt.meanMm.replace('.', ',')} mm` : '—';
+        const v = pt.volumeMm3 ? ` (${pt.volumeMm3} mm³)` : '';
+        points.push(`${pt.label}: ${m}${v}`);
+      });
+    } else {
+      if (nodule.baselineMeanMm.trim()) {
+        const bDate = formatPolishDate(state.technique.baselineExamDate) || 'wyjściowo';
+        points.push(`${bDate}: ${nodule.baselineMeanMm.trim().replace('.', ',')} mm`);
+      }
+      if (
+        nodule.prevMeanMm.trim() &&
+        nodule.prevMeanMm.trim() !== nodule.baselineMeanMm.trim()
+      ) {
+        const pDate = formatPolishDate(state.technique.previousExamDate) || 'poprzednio';
+        const pVol = nodule.prevVolumeMm3?.trim() ? ` (${nodule.prevVolumeMm3.trim()} mm³)` : '';
+        points.push(`${pDate}: ${nodule.prevMeanMm.trim().replace('.', ',')} mm${pVol}`);
+      }
+    }
+
+    const currDateLabel = formatPolishDate(state.technique.examDateIso) || 'obecnie';
+    points.push(`${currDateLabel}: ${currMeanStr}${currVolStr}`);
+
+    const metrics: string[] = [];
+    if (nodule.volumeChangePct.trim()) metrics.push(`ΔV ${nodule.volumeChangePct.trim()}%`);
+    if (nodule.vdtDays.trim()) metrics.push(`VDT ${nodule.vdtDays.trim()} dni`);
+    if (
+      nodule.longitudinalVdtDays?.trim() &&
+      nodule.longitudinalVdtDays.trim() !== nodule.vdtDays.trim()
+    ) {
+      metrics.push(`VDT całk. ${nodule.longitudinalVdtDays.trim()} dni`);
+    }
+    const metricSuffix = metrics.length > 0 ? ` | ${metrics.join(', ')}` : '';
+    rows.push(`\t${code} (${loc}): ${points.join(' -> ')}${metricSuffix} [Kat. ${cat}]`);
+  });
+
+  if (rows.length === 0) return '';
+  return `Zestawienie dynamiki guzków:\n${rows.join('\n')}`;
+}
+
 export function generatePlainTextReport(
   state: ReportState,
   evaluation: LungRadsEvaluation,
@@ -522,6 +584,13 @@ export function generatePlainTextReport(
     lines.push(`Zmiany, które ustąpiły: ${resolvedParts.join('; ')}.`);
   }
 
+  if (isFollowup && state.includeNoduleTrendTable) {
+    const trendTable = buildNoduleDynamicsTableText(state, evaluation);
+    if (trendTable) {
+      lines.push(trendTable);
+    }
+  }
+
   // 2. Inne zmiany w płucach
   lines.push('');
   lines.push('2. Inne zmiany w płucach');
@@ -563,12 +632,17 @@ export function generatePlainTextReport(
 
   // 2d. Inne istotne klinicznie zmiany w płucach (emphysema, pleural effusion, lungs+airways catalog & woven notes)
   const lungClauses: string[] = [];
-  if (state.emphysema === 'mild') {
+  if (state.emphysema !== 'none') {
     const det = state.emphysemaDetail.trim() ? ` (${state.emphysemaDetail.trim()})` : '';
-    lungClauses.push(`łagodna rozedma płuc${det}`);
-  } else if (state.emphysema === 'moderate_severe') {
-    const det = state.emphysemaDetail.trim() ? ` (${state.emphysemaDetail.trim()})` : '';
-    lungClauses.push(`umiarkowana / ciężka rozedma płuc${det}`);
+    const emphTextMap: Record<Exclude<ReportState['emphysema'], 'none'>, string> = {
+      trace: `śladowa rozedma płuc wg skali Fleischnera${det}`,
+      mild: `łagodna rozedma płuc wg skali Fleischnera${det}`,
+      moderate: `umiarkowana rozedma płuc wg skali Fleischnera${det}`,
+      confluent: `zlewająca się rozedma płuc wg skali Fleischnera${det}`,
+      advanced: `zaawansowana destrukcyjna rozedma płuc wg skali Fleischnera${det}`,
+      moderate_severe: `umiarkowana / ciężka rozedma płuc${det}`,
+    };
+    lungClauses.push(emphTextMap[state.emphysema]);
   }
   catalogBySection('lungs').forEach((item) => lungClauses.push(item.reportText));
   const wovenLungs = weaveNoteIntoClauses('lungs', lungClauses, state.sectionNotes.lungs);
@@ -666,12 +740,25 @@ export function generatePlainTextReport(
   // 4. Serce i naczynia wieńcowe
   lines.push('');
   lines.push('4. Serce i naczynia wieńcowe');
-  const cacDet =
-    state.cacGrade !== 'none' && state.cacDetail.trim()
-      ? ` (${state.cacDetail.trim().replace(/\.$/, '')})`
-      : '';
+  const cacDetailsParts: string[] = [];
+  const cacVisualMap: Record<ReportState['cacGrade'], string> = {
+    none: 'CAC 0',
+    mild: 'CAC 1',
+    moderate: 'CAC 2',
+    severe: 'CAC 3',
+  };
+  if (state.cacGrade !== 'none') {
+    cacDetailsParts.push(`skala wizualna ${cacVisualMap[state.cacGrade]}`);
+    if (state.cacAgatstonScore.trim()) {
+      cacDetailsParts.push(`Agatston ${state.cacAgatstonScore.trim()} pkt`);
+    }
+    if (state.cacDetail.trim()) {
+      cacDetailsParts.push(state.cacDetail.trim().replace(/\.$/, ''));
+    }
+  }
+  const cacDet = cacDetailsParts.length > 0 ? ` (${cacDetailsParts.join('; ')})` : '';
   const cacTextMap = {
-    none: 'Zwapnienia w tętnicach wieńcowych: brak.',
+    none: 'Zwapnienia w tętnicach wieńcowych: brak (CAC 0).',
     mild: `Zwapnienia w tętnicach wieńcowych: łagodne${cacDet}.`,
     moderate: `Zwapnienia w tętnicach wieńcowych: umiarkowane${cacDet}.`,
     severe: `Zwapnienia w tętnicach wieńcowych: ciężkie${cacDet}.`,

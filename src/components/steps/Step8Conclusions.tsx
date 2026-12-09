@@ -1,4 +1,5 @@
 import { LungRadsCategory, LungRadsEvaluation, ReportState } from '../../types/ndtk';
+import { SimpCardPanel } from '../SimpCardPanel';
 
 interface Step8ConclusionsProps {
   state: ReportState;
@@ -93,6 +94,18 @@ export function Step8Conclusions({ state, evaluation, onChangeState }: Step8Conc
           </div>
         </div>
       </div>
+
+      {/* 1-Click NFZ SIMP Card */}
+      <SimpCardPanel
+        state={state}
+        evaluation={evaluation}
+        onChangeExamDate={(isoDate) =>
+          onChangeState((prev) => ({
+            ...prev,
+            technique: { ...prev.technique, examDateIso: isoDate },
+          }))
+        }
+      />
 
       {/* Modifier S Findings with "Znane/stabilne — bez S" checkboxes */}
       <div className="p-4 rounded-2xl glass-card space-y-3">
@@ -286,6 +299,26 @@ export function Step8Conclusions({ state, evaluation, onChangeState }: Step8Conc
             <strong>6. Zmiany poniżej przepony</strong> (nawet gdy bez odchyleń)
           </span>
         </label>
+
+        {state.technique.templateMode === 'followup' && state.nodules.length > 0 && (
+          <label className="flex items-start gap-2.5 cursor-pointer text-[13px] text-slate-800 dark:text-slate-200 pt-2 border-t border-slate-900/10 dark:border-sky-200/12">
+            <input
+              type="checkbox"
+              checked={state.includeNoduleTrendTable}
+              onChange={(e) =>
+                onChangeState((prev) => ({
+                  ...prev,
+                  includeNoduleTrendTable: e.target.checked,
+                }))
+              }
+              className="mt-0.5 accent-sky-500"
+            />
+            <span>
+              Dołącz <strong>zestawienie tabelaryczne dynamiki guzków</strong> w punkcie 1. OPISU
+              (przydatne przy 3+ badaniach kontrolnych)
+            </span>
+          </label>
+        )}
       </div>
     </div>
   );

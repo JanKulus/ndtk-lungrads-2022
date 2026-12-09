@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Maximize2, Minimize2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight, Maximize2, Mic, Minimize2 } from 'lucide-react';
 import { CalculatorTab } from './components/CalculatorTab';
 import { InfographicTab } from './components/InfographicTab';
 import { PhraseConfigModal } from './components/PhraseConfigModal';
 import { ReportPreviewPane } from './components/ReportPreviewPane';
-import { Step1Technique } from './components/steps/Step1Technique';
+import { QuickCasePresetId, Step1Technique } from './components/steps/Step1Technique';
 import { Step2Lungs } from './components/steps/Step2Lungs';
 import { Step3AirwaysPleura } from './components/steps/Step3AirwaysPleura';
 import { Step4Mediastinum } from './components/steps/Step4Mediastinum';
@@ -13,6 +13,7 @@ import { Step6Bones } from './components/steps/Step6Bones';
 import { Step7Abdomen } from './components/steps/Step7Abdomen';
 import { Step8Conclusions } from './components/steps/Step8Conclusions';
 import { ThemeMode, TopBar } from './components/TopBar';
+import { VoiceDictationBar } from './components/VoiceDictationBar';
 import { loadCatalogFromStorage, saveCatalogToStorage } from './data/defaultCatalog';
 import { createInitialReportState, evaluateReport } from './engine/lungRads2022';
 import {
@@ -24,9 +25,12 @@ import { generatePlainTextReport } from './engine/reportGenerator';
 import { validateReportPreRis } from './engine/validator';
 import {
   CatalogItem,
+  LungNodule,
   MainTab,
+  NoduleType,
   PriorExamInput,
   ReportState,
+  SectionNotes,
   TechniqueState,
 } from './types/ndtk';
 
@@ -62,6 +66,76 @@ export default function App() {
   const [manualText, setManualText] = useState<string | null>(null);
   const [phraseModalOpen, setPhraseModalOpen] = useState(false);
   const [isLeftFullscreen, setIsLeftFullscreen] = useState(false);
+  const [dictationOpen, setDictationOpen] = useState(false);
+  const [shortcutFeedback, setShortcutFeedback] = useState('');
+
+  const showShortcutFeedback = useCallback((msg: string) => {
+    setShortcutFeedback(msg);
+    setTimeout(() => setShortcutFeedback(''), 2200);
+  }, []);
+
+  const evaluation = useMemo(() => evaluateReport(state, catalog), [state, catalog]);
+
+  const generatedReport = useMemo(
+    () => generatePlainTextReport(state, evaluation, catalog),
+    [state, evaluation, catalog]
+  );
+
+  const displayedReport = manualText !== null ? manualText : generatedReport;
+
+  const qaWarnings = useMemo(
+    () => validateReportPreRis(state, evaluation, displayedReport),
+    [state, evaluation, displayedReport]
+  );
+
+  const addQuickNoduleByType = useCallback((type: NoduleType) => {
+    setState((prev) => {
+      const isFollowup = prev.technique.templateMode === 'followup';
+      const nextNodule: LungNodule = {
+        id: `nod_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        type,
+        locationCode: '',
+        seriesImage: '',
+        longAxisMm: '',
+        shortAxisMm: '',
+        volumeMm3: '',
+        shape: 'okragly',
+        margins: 'gladkie',
+        calcification: 'brak',
+        dynamics: isFollowup ? 'stable' : 'baseline',
+        solidLongAxisMm: '',
+        solidShortAxisMm: '',
+        solidVolumeMm3: '',
+        solidCompDynamics: 'unchanged',
+        solidCompPrevMm: '',
+        ggnDoublingInYear: false,
+        juxtaPosition: 'przy_szczelinie',
+        juxtaFissureDetail: '',
+        juxtaShape: 'soczewkowaty',
+        benignFeature: 'zwapnienie_calkowite',
+        benignFatHu: '',
+        benignDiagnosis: 'ziarniniak',
+        prevMeanMm: '',
+        baselineMeanMm: '',
+        intervalMonths: '',
+        volumeChangePct: '',
+        vdtDays: '',
+        prevCategory: '',
+        resolvedInflammatory: false,
+        customNote: '',
+      };
+      return { ...prev, nodules: [...prev.nodules, nextNodule] };
+    });
+    setActiveStep(2);
+    const labelMap: Record<NoduleType, string> = {
+      solid: 'guzek lity',
+      ggn: 'guzek GGN',
+      part_solid: 'guzek częściowo lity',
+      juxtapleural: 'guzek przyopłucnowy',
+      benign: 'guzek łagodny',
+    };
+    showShortcutFeedback(`Dodano ${labelMap[type]} (Krok 2)`);
+  }, [showShortcutFeedback]);
 
   // Sync Tailwind dark class & persist theme preference
   useEffect(() => {
@@ -78,7 +152,7 @@ export default function App() {
     saveCatalogToStorage(catalog);
   }, [catalog]);
 
-  // Radiologist keyboard ergonomics: Alt + ArrowLeft / ArrowRight switches steps; Esc exits fullscreen
+  // Radiologist keyboard ergonomics: Alt+1..8, Alt+Arrows, Alt+N/G/P/J nodules, Alt+C copy, Alt+D dictation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (activeTab !== 'creator' || phraseModalOpen) return;
@@ -87,31 +161,52 @@ export default function App() {
         setIsLeftFullscreen(false);
         return;
       }
-      if (e.altKey && e.key === 'ArrowRight') {
+      if (!e.altKey) return;
+
+      if (e.key === 'ArrowRight') {
         e.preventDefault();
         setActiveStep((prev) => Math.min(8, prev + 1));
-      } else if (e.altKey && e.key === 'ArrowLeft') {
+      } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         setActiveStep((prev) => Math.max(1, prev - 1));
+      } else if (/^[1-8]$/.test(e.key)) {
+        e.preventDefault();
+        setActiveStep(Number(e.key));
+      } else if (e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        addQuickNoduleByType('solid');
+      } else if (e.key.toLowerCase() === 'g') {
+        e.preventDefault();
+        addQuickNoduleByType('ggn');
+      } else if (e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        addQuickNoduleByType('part_solid');
+      } else if (e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        addQuickNoduleByType('juxtapleural');
+      } else if (e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        setDictationOpen((prev) => !prev);
+      } else if (e.key.toLowerCase() === 'c') {
+        e.preventDefault();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard
+            .writeText(displayedReport)
+            .then(() => showShortcutFeedback('Skopiowano opis do schowka (Alt+C)'))
+            .catch(() => {});
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeTab, phraseModalOpen, isLeftFullscreen]);
-
-  const evaluation = useMemo(() => evaluateReport(state, catalog), [state, catalog]);
-
-  const generatedReport = useMemo(
-    () => generatePlainTextReport(state, evaluation, catalog),
-    [state, evaluation, catalog]
-  );
-
-  const displayedReport = manualText !== null ? manualText : generatedReport;
-
-  const qaWarnings = useMemo(
-    () => validateReportPreRis(state, evaluation, displayedReport),
-    [state, evaluation, displayedReport]
-  );
+  }, [
+    activeTab,
+    phraseModalOpen,
+    isLeftFullscreen,
+    addQuickNoduleByType,
+    displayedReport,
+    showShortcutFeedback,
+  ]);
 
   // Count deviations per step for quiet inline step counters
   const stepDeviationCounts = useMemo(() => {
@@ -245,6 +340,67 @@ export default function App() {
     return { ok: true };
   };
 
+  const handleApplyPreset = (preset: QuickCasePresetId) => {
+    const fresh = createInitialReportState();
+    if (preset === 'smoker_mild') {
+      fresh.emphysema = 'mild';
+      fresh.emphysemaDetail = 'środkowozrazikowa, głównie w płatach górnych';
+      fresh.cacGrade = 'mild';
+      showShortcutFeedback('Zastosowano preset: czyste płuca + rozedma łagodna + CAC 1');
+    } else if (preset === 'smoker_mod_s') {
+      fresh.emphysema = 'moderate';
+      fresh.emphysemaDetail = 'środkowozrazikowa i okołoprzegrodowa';
+      fresh.cacGrade = 'moderate';
+      showShortcutFeedback('Zastosowano preset: rozedma umiarkowana + CAC 2 (Mod. S)');
+    } else if (preset === 'followup_stable_12m') {
+      fresh.technique.templateMode = 'followup';
+      fresh.technique.followupType = 'annual';
+      fresh.technique.annualRoundNumber = '2';
+      fresh.technique.previousCategory = '1';
+      showShortcutFeedback('Zastosowano preset: kontrola roczna stabilna (12 mies.)');
+    }
+    setState(fresh);
+    setManualText(null);
+  };
+
+  const handleAppendDictatedNote = (text: string) => {
+    const clean = text.trim();
+    if (!clean) return;
+    setState((prev) => {
+      if (activeStep === 1) {
+        const cur = prev.technique.customNote.trim();
+        return {
+          ...prev,
+          technique: { ...prev.technique, customNote: cur ? `${cur}; ${clean}` : clean },
+        };
+      }
+      if (activeStep === 8) {
+        const cur = prev.customConclusionNote.trim();
+        return {
+          ...prev,
+          customConclusionNote: cur ? `${cur}; ${clean}` : clean,
+        };
+      }
+      const stepToSection: Record<number, keyof SectionNotes> = {
+        2: 'lungs',
+        3: 'airways_pleura',
+        4: 'mediastinum',
+        5: 'heart_vessels',
+        6: 'bones',
+        7: 'abdomen',
+      };
+      const secKey = stepToSection[activeStep] || 'lungs';
+      const cur = prev.sectionNotes[secKey].trim();
+      return {
+        ...prev,
+        sectionNotes: {
+          ...prev.sectionNotes,
+          [secKey]: cur ? `${cur}; ${clean}` : clean,
+        },
+      };
+    });
+  };
+
   const currentStepMeta = STEPS[activeStep - 1];
 
   return (
@@ -338,14 +494,48 @@ export default function App() {
               {/* Active Step Scrollable Workspace */}
               <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5">
                 <div className="w-full space-y-5 pb-6">
-                  <div className="flex items-baseline justify-between gap-4 border-b border-slate-900/10 dark:border-sky-200/12 pb-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-900/10 dark:border-sky-200/12 pb-3">
                     <h1 className="text-[16px] font-semibold text-slate-900 dark:text-slate-50">
                       {currentStepMeta.title}
                     </h1>
-                    <span className="text-xs font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
-                      Dział {activeStep} / 8 · Alt+←/→
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setDictationOpen((prev) => !prev)}
+                        title="Otwórz pasek szybkiego dyktowania PL i komend guzkowych (Alt+D)"
+                        className={`px-2.5 py-1 rounded-lg text-[11.5px] font-medium flex items-center gap-1.5 transition-all whitespace-nowrap ${
+                          dictationOpen ? 'glass-btn-active' : 'glass-btn text-sky-700 dark:text-sky-300'
+                        }`}
+                      >
+                        <Mic className="w-3 h-3 shrink-0" />
+                        <span>Dyktowanie PL</span>
+                      </button>
+                      <span className="text-xs font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                        Dział {activeStep} / 8
+                      </span>
+                    </div>
                   </div>
+
+                  {shortcutFeedback && (
+                    <div className="px-3 py-1.5 rounded-xl bg-emerald-500/12 border border-emerald-500/40 text-xs font-medium text-emerald-800 dark:text-emerald-200">
+                      {shortcutFeedback}
+                    </div>
+                  )}
+
+                  {dictationOpen && (
+                    <VoiceDictationBar
+                      isFollowup={state.technique.templateMode === 'followup'}
+                      activeStep={activeStep}
+                      onAddParsedNodule={(nodule) => {
+                        setState((prev) => ({
+                          ...prev,
+                          nodules: [...prev.nodules, nodule],
+                        }));
+                        setActiveStep(2);
+                      }}
+                      onAppendNoteToCurrentStep={handleAppendDictatedNote}
+                    />
+                  )}
 
                   {activeStep === 1 && (
                     <Step1Technique
@@ -355,12 +545,14 @@ export default function App() {
                       onImportPriorReports={handleImportPriorReports}
                       onClearPriorImport={handleResetAllNormal}
                       onGoToLungsStep={() => setActiveStep(2)}
+                      onApplyPreset={handleApplyPreset}
                     />
                   )}
 
                   {activeStep === 2 && (
                     <Step2Lungs
                       state={state}
+                      evaluation={evaluation}
                       assessments={evaluation.entityAssessments}
                       catalog={catalog}
                       onChangeState={setState}

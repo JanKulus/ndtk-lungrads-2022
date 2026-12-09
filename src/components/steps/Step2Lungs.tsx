@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Check, Plus, Trash2 } from 'lucide-react';
+import { Check, Copy, Plus, Table2, Trash2 } from 'lucide-react';
 import { LOBE_SEGMENT_PRESETS, toRoman } from '../../data/defaultCatalog';
 import { computeMeanDiameter, formatMm, parseDecimal } from '../../engine/lungRads2022';
 import { recalculateNoduleMetrics } from '../../engine/priorReportParser';
+import { buildNoduleDynamicsTableText } from '../../engine/reportGenerator';
 import {
   AtypicalCyst,
   CatalogItem,
@@ -12,14 +13,17 @@ import {
   InflammationType,
   LungNodule,
   LungRadsCategory,
+  LungRadsEvaluation,
   NoduleDynamics,
   NoduleType,
   ReportState,
 } from '../../types/ndtk';
 import { CatalogPicker } from '../CatalogPicker';
+import { NoduleTrendChart } from '../NoduleTrendChart';
 
 interface Step2LungsProps {
   state: ReportState;
+  evaluation: LungRadsEvaluation;
   assessments: Record<string, EntityAssessment>;
   catalog: CatalogItem[];
   onChangeState: (updater: (prev: ReportState) => ReportState) => void;
@@ -167,6 +171,7 @@ function createNewCyst(isFollowup: boolean): AtypicalCyst {
 
 export function Step2Lungs({
   state,
+  evaluation,
   assessments,
   catalog,
   onChangeState,
@@ -174,6 +179,45 @@ export function Step2Lungs({
   onUpdateCatalog,
 }: Step2LungsProps) {
   const isFollowup = state.technique.templateMode === 'followup';
+  const [copiedTrendTable, setCopiedTrendTable] = useState(false);
+
+  const handleCopyTrendTable = async () => {
+    const txt = buildNoduleDynamicsTableText(state, evaluation);
+    if (!txt) return;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(txt);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = txt;
+        ta.className = 'fixed opacity-0 pointer-events-none';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      setCopiedTrendTable(true);
+      setTimeout(() => setCopiedTrendTable(false), 2200);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const toggleEmphysemaSubtype = (phrase: string) => {
+    onChangeState((prev) => {
+      const current = prev.emphysemaDetail.trim();
+      if (!current) return { ...prev, emphysemaDetail: phrase };
+      const parts = current
+        .split(',')
+        .map((p) => p.trim())
+        .filter(Boolean);
+      const exists = parts.some((p) => p.toLowerCase() === phrase.toLowerCase());
+      const nextParts = exists
+        ? parts.filter((p) => p.toLowerCase() !== phrase.toLowerCase())
+        : [...parts, phrase];
+      return { ...prev, emphysemaDetail: nextParts.join(', ') };
+    });
+  };
 
   const addNodule = (type: NoduleType) => {
     onChangeState((prev) => ({
@@ -1134,6 +1178,16 @@ export function Step2Lungs({
                     </div>
                   )}
 
+                  {/* Local SVG Growth Trend Chart (auto-shown when >=2 timepoints exist) */}
+                  {!isResolved && (
+                    <NoduleTrendChart
+                      nodule={nodule}
+                      previousExamDateIso={state.technique.previousExamDate}
+                      baselineExamDateIso={state.technique.baselineExamDate}
+                      currentExamDateIso={state.technique.examDateIso}
+                    />
+                  )}
+
                   {/* Optional per-nodule free-text note */}
                   <div className="space-y-1">
                     <label className="block text-xs text-slate-500 dark:text-slate-400">
@@ -1159,6 +1213,40 @@ export function Step2Lungs({
               </div>
             );
           })}
+
+          {/* Follow-up Tabular Dynamics Summary Control */}
+          {isFollowup && state.nodules.some((n) => !n.resolvedInflammatory && n.dynamics !== 'resolved') && (
+            <div className="p-3 rounded-xl glass-subcard flex flex-wrap items-center justify-between gap-3">
+              <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-800 dark:text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={state.includeNoduleTrendTable}
+                  onChange={(e) =>
+                    onChangeState((prev) => ({
+                      ...prev,
+                      includeNoduleTrendTable: e.target.checked,
+                    }))
+                  }
+                  className="accent-sky-500"
+                />
+                <Table2 className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+                <span>Dołącz zestawienie tabelaryczne dynamiki guzków do opisu</span>
+              </label>
+
+              <button
+                type="button"
+                onClick={handleCopyTrendTable}
+                className="px-2.5 py-1 rounded-lg text-xs font-medium glass-btn flex items-center gap-1.5 whitespace-nowrap"
+              >
+                {copiedTrendTable ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                )}
+                <span>{copiedTrendTable ? 'Skopiowano zestawienie' : 'Kopiuj zestawienie'}</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -1517,48 +1605,92 @@ export function Step2Lungs({
           </span>
         </label>
 
-        <div className="pt-3 border-t border-slate-900/10 dark:border-sky-200/12 space-y-2">
-          <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-            Rozedma płuc
+        <div className="pt-3 border-t border-slate-900/10 dark:border-sky-200/12 space-y-2.5">
+          <div>
+            <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+              Rozedma płuc — klasyfikacja wizualna wg Fleischnera
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              Stopnie umiarkowana, zlewająca się i zaawansowana uruchamiają Modyfikator S (o ile nie są znane i stabilne).
+            </div>
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {(
               [
-                { id: 'none', label: 'Brak' },
-                { id: 'mild', label: 'Łagodna (bez S)' },
-                { id: 'moderate_severe', label: 'Umiarkowana / ciężka -> S' },
-              ] as Array<{ id: EmphysemaGrade; label: string }>
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => onChangeState((prev) => ({ ...prev, emphysema: opt.id }))}
-                className={`px-3 py-2 rounded-xl text-xs font-medium transition-all ${
-                  state.emphysema === opt.id
-                    ? opt.id === 'moderate_severe'
-                      ? 'bg-amber-500/15 border border-amber-500/60 text-amber-800 dark:text-amber-200 font-semibold'
-                      : 'glass-btn-active font-semibold'
-                    : 'glass-btn'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
+                { id: 'none', label: 'Brak', sub: 'norma' },
+                { id: 'trace', label: 'Śladowa', sub: '<0,5% · bez S' },
+                { id: 'mild', label: 'Łagodna', sub: '0,5–5% · bez S' },
+                { id: 'moderate', label: 'Umiarkowana -> S', sub: '>5% miąższu' },
+                { id: 'confluent', label: 'Zlewająca się -> S', sub: 'ogniska zlewne' },
+                { id: 'advanced', label: 'Zaawansowana -> S', sub: 'destrukcyjna' },
+              ] as Array<{ id: EmphysemaGrade; label: string; sub: string }>
+            ).map((opt) => {
+              const isS =
+                opt.id === 'moderate' ||
+                opt.id === 'confluent' ||
+                opt.id === 'advanced';
+              const isActive =
+                state.emphysema === opt.id ||
+                (opt.id === 'moderate' && state.emphysema === 'moderate_severe');
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onChangeState((prev) => ({ ...prev, emphysema: opt.id }))}
+                  className={`px-3 py-2 rounded-xl text-left transition-all ${
+                    isActive
+                      ? isS
+                        ? 'bg-amber-500/15 border border-amber-500/60 text-amber-900 dark:text-amber-100'
+                        : 'glass-btn-active'
+                      : 'glass-btn'
+                  }`}
+                >
+                  <div className="text-xs font-semibold leading-tight">{opt.label}</div>
+                  <div className="text-[10.5px] opacity-75 mt-0.5">{opt.sub}</div>
+                </button>
+              );
+            })}
           </div>
           {state.emphysema !== 'none' && (
-            <div className="space-y-1 pt-1">
-              <label className="block text-xs text-slate-500 dark:text-slate-400">
-                Wpis ręczny — typ / lokalizacja rozedmy (opcjonalnie)
-              </label>
-              <input
-                type="text"
-                value={state.emphysemaDetail}
-                onChange={(e) =>
-                  onChangeState((prev) => ({ ...prev, emphysemaDetail: e.target.value }))
-                }
-                placeholder="np. środkowozrazikowa i okołoprzegrodowa, głównie w płatach górnych"
-                className="w-full px-3 py-1.5 text-xs rounded-xl glass-input"
-              />
+            <div className="space-y-2 pt-1">
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  'środkowozrazikowa',
+                  'okołoprzegrodowa',
+                  'panlobularna',
+                  'głównie w płatach górnych',
+                ].map((phrase) => {
+                  const active = state.emphysemaDetail
+                    .toLowerCase()
+                    .includes(phrase.toLowerCase());
+                  return (
+                    <button
+                      key={phrase}
+                      type="button"
+                      onClick={() => toggleEmphysemaSubtype(phrase)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all ${
+                        active ? 'glass-btn-active' : 'glass-btn'
+                      }`}
+                    >
+                      {active ? `✓ ${phrase}` : `+ ${phrase}`}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="space-y-1">
+                <label className="block text-xs text-slate-500 dark:text-slate-400">
+                  Wpis ręczny — typ / lokalizacja rozedmy (opcjonalnie)
+                </label>
+                <input
+                  type="text"
+                  value={state.emphysemaDetail}
+                  onChange={(e) =>
+                    onChangeState((prev) => ({ ...prev, emphysemaDetail: e.target.value }))
+                  }
+                  placeholder="np. środkowozrazikowa i okołoprzegrodowa, głównie w płatach górnych"
+                  className="w-full px-3 py-1.5 text-xs rounded-xl glass-input"
+                />
+              </div>
             </div>
           )}
         </div>

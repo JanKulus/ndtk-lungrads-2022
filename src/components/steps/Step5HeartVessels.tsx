@@ -18,59 +18,89 @@ export function Step5HeartVessels({
 }: Step5HeartVesselsProps) {
   return (
     <div className="space-y-5">
-      {/* 4-Grade Coronary Artery Calcifications */}
+      {/* 4-Grade Coronary Artery Calcifications (Visual CAC 0–3 + optional Agatston) */}
       <div className="p-4 rounded-2xl glass-card space-y-3">
         <div>
           <h3 className="text-[13px] font-semibold text-slate-800 dark:text-slate-100">
-            Zwapnienia w tętnicach wieńcowych (ocena 4-stopniowa)
+            Zwapnienia w tętnicach wieńcowych — skala wizualna CAC 0–3 / Agatston
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Zwapnienia umiarkowane i ciężkie uruchamiają Modyfikator S (chyba że znane/stabilne).
+            CAC 2 (umiarkowane) i CAC 3 (ciężkie / masywne) uruchamiają Modyfikator S (chyba że znane/stabilne).
           </p>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {(
             [
-              { id: 'none', label: 'Brak (norma)' },
-              { id: 'mild', label: 'Łagodne (bez S)' },
-              { id: 'moderate', label: 'Umiarkowane -> S' },
-              { id: 'severe', label: 'Ciężkie -> S' },
-            ] as Array<{ id: CacGrade; label: string }>
+              { id: 'none', title: 'CAC 0 · Brak', sub: '0 pkt · norma' },
+              { id: 'mild', title: 'CAC 1 · Łagodne', sub: '1–99 pkt · bez S' },
+              { id: 'moderate', title: 'CAC 2 · Umiarkowane -> S', sub: '100–399 pkt' },
+              { id: 'severe', title: 'CAC 3 · Ciężkie -> S', sub: '≥400 pkt · masywne' },
+            ] as Array<{ id: CacGrade; title: string; sub: string }>
           ).map((opt) => (
             <button
               key={opt.id}
               type="button"
               onClick={() => onChangeState((prev) => ({ ...prev, cacGrade: opt.id }))}
-              className={`px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
+              className={`px-3 py-2.5 rounded-xl text-left transition-all ${
                 state.cacGrade === opt.id
                   ? opt.id === 'moderate' || opt.id === 'severe'
-                    ? 'bg-amber-500/15 border border-amber-500/60 text-amber-800 dark:text-amber-200 font-semibold'
-                    : 'glass-btn-active font-semibold'
+                    ? 'bg-amber-500/15 border border-amber-500/60 text-amber-900 dark:text-amber-100'
+                    : 'glass-btn-active'
                   : 'glass-btn'
               }`}
             >
-              {opt.label}
+              <div className="text-xs font-semibold leading-tight">{opt.title}</div>
+              <div className="text-[10.5px] opacity-75 mt-0.5 font-mono tabular-nums">{opt.sub}</div>
             </button>
           ))}
         </div>
 
-        {state.cacGrade !== 'none' && (
-          <div className="space-y-1 pt-1">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+          <div className="space-y-1">
             <label className="block text-xs text-slate-500 dark:text-slate-400">
-              Wpis ręczny — lokalizacja / opis zwapnień wieńcowych (opcjonalnie)
+              Agatston (pkt — opcjonalnie, auto-CAC)
             </label>
             <input
               type="text"
-              value={state.cacDetail}
-              onChange={(e) =>
-                onChangeState((prev) => ({ ...prev, cacDetail: e.target.value }))
-              }
-              placeholder="np. głównie w LAD i RCA / stent w GPZ"
-              className="w-full px-3 py-1.5 text-xs rounded-xl glass-input"
+              inputMode="decimal"
+              value={state.cacAgatstonScore}
+              onChange={(e) => {
+                const val = e.target.value;
+                const num = Number(val.replace(',', '.').trim());
+                onChangeState((prev) => {
+                  let nextGrade = prev.cacGrade;
+                  if (val.trim() !== '' && Number.isFinite(num) && num >= 0) {
+                    if (num === 0) nextGrade = 'none';
+                    else if (num < 100) nextGrade = 'mild';
+                    else if (num < 400) nextGrade = 'moderate';
+                    else nextGrade = 'severe';
+                  }
+                  return { ...prev, cacAgatstonScore: val, cacGrade: nextGrade };
+                });
+              }}
+              placeholder="np. 240"
+              className="w-full px-3 py-1.5 text-xs font-mono tabular-nums rounded-xl glass-input"
             />
           </div>
-        )}
+
+          {state.cacGrade !== 'none' && (
+            <div className="sm:col-span-2 space-y-1">
+              <label className="block text-xs text-slate-500 dark:text-slate-400">
+                Wpis ręczny — lokalizacja / opis zwapnień wieńcowych (opcjonalnie)
+              </label>
+              <input
+                type="text"
+                value={state.cacDetail}
+                onChange={(e) =>
+                  onChangeState((prev) => ({ ...prev, cacDetail: e.target.value }))
+                }
+                placeholder="np. głównie w LAD i RCA / stent w GPZ"
+                className="w-full px-3 py-1.5 text-xs rounded-xl glass-input"
+              />
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Pericardial Effusion */}

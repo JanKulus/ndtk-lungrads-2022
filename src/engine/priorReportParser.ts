@@ -508,6 +508,7 @@ interface ParsedExamSnapshot {
   organState: {
     emphysema: ReportState['emphysema'];
     cacGrade: ReportState['cacGrade'];
+    cacAgatstonScore: string;
     pleuralEffusion: ReportState['pleuralEffusion'];
     pleuralEffusionSide: ReportState['pleuralEffusionSide'];
     pleuralEffusionThicknessMm: string;
@@ -846,6 +847,7 @@ function parseSingleExamSnapshot(
   const organState: ParsedExamSnapshot['organState'] = {
     emphysema: 'none',
     cacGrade: 'none',
+    cacAgatstonScore: '',
     pleuralEffusion: 'none',
     pleuralEffusionSide: 'prawa',
     pleuralEffusionThicknessMm: '',
@@ -875,28 +877,52 @@ function parseSingleExamSnapshot(
     catalogIds: [],
   };
 
-  if (/umiarkowana\s*\/?\s*ciężka\s+rozedma/i.test(sSourceText)) {
+  if (/zaawansowana\s+(?:destrukcyjna\s+)?rozedma/i.test(sSourceText)) {
+    organState.emphysema = 'advanced';
+    registerS('s_emphysema', 'zaawansowana destrukcyjna rozedma płuc', 'zaawansowana (Fleischner)');
+  } else if (/zlewająca\s+się\s+rozedma/i.test(sSourceText)) {
+    organState.emphysema = 'confluent';
+    registerS('s_emphysema', 'zlewająca się rozedma płuc', 'zlewająca się (Fleischner)');
+  } else if (/umiarkowana\s*\/\s*ciężka\s+rozedma/i.test(sSourceText)) {
     organState.emphysema = 'moderate_severe';
     registerS('s_emphysema', 'umiarkowana / ciężka rozedma płuc', 'umiarkowana / ciężka');
+  } else if (/umiarkowana\s+rozedma/i.test(sSourceText)) {
+    organState.emphysema = 'moderate';
+    registerS('s_emphysema', 'umiarkowana rozedma płuc', 'umiarkowana (Fleischner)');
   } else if (/łagodna\s+rozedma/i.test(bodyPart)) {
     organState.emphysema = 'mild';
+  } else if (/śladowa\s+rozedma/i.test(bodyPart)) {
+    organState.emphysema = 'trace';
+  }
+
+  const agMatch = bodyPart.match(/Agatston\s*(\d+(?:[.,]\d+)?)/i);
+  if (agMatch) {
+    organState.cacAgatstonScore = agMatch[1].replace('.', ',');
   }
 
   if (
-    /zwapnienia\s+w\s+tętnicach\s+wieńcowych\s*:\s*ciężkie|ciężkie\s+zwapnienia\s+w\s+tętnicach\s+wieńcowych/i.test(
+    /zwapnienia\s+w\s+tętnicach\s+wieńcowych\s*:\s*(?:ciężkie|masywne)|(?:ciężkie|masywne)\s+zwapnienia\s+w\s+tętnicach\s+wieńcowych|\bCAC\s*3\b/i.test(
       sSourceText
     )
   ) {
     organState.cacGrade = 'severe';
-    registerS('s_cac', 'ciężkie zwapnienia w tętnicach wieńcowych', 'ciężkie');
+    registerS(
+      's_cac',
+      'ciężkie zwapnienia w tętnicach wieńcowych',
+      organState.cacAgatstonScore ? `CAC 3 (Agatston ${organState.cacAgatstonScore})` : 'CAC 3 / ciężkie'
+    );
   } else if (
-    /zwapnienia\s+w\s+tętnicach\s+wieńcowych\s*:\s*umiarkowane|umiarkowane\s+zwapnienia\s+w\s+tętnicach\s+wieńcowych/i.test(
+    /zwapnienia\s+w\s+tętnicach\s+wieńcowych\s*:\s*umiarkowane|umiarkowane\s+zwapnienia\s+w\s+tętnicach\s+wieńcowych|\bCAC\s*2\b/i.test(
       sSourceText
     )
   ) {
     organState.cacGrade = 'moderate';
-    registerS('s_cac', 'umiarkowane zwapnienia w tętnicach wieńcowych', 'umiarkowane');
-  } else if (/zwapnienia\s+w\s+tętnicach\s+wieńcowych\s*:\s*łagodne/i.test(bodyPart)) {
+    registerS(
+      's_cac',
+      'umiarkowane zwapnienia w tętnicach wieńcowych',
+      organState.cacAgatstonScore ? `CAC 2 (Agatston ${organState.cacAgatstonScore})` : 'CAC 2 / umiarkowane'
+    );
+  } else if (/zwapnienia\s+w\s+tętnicach\s+wieńcowych\s*:\s*łagodne|\bCAC\s*1\b/i.test(bodyPart)) {
     organState.cacGrade = 'mild';
   }
 
@@ -1701,6 +1727,7 @@ export function parseMultiplePriorReports(
     const org = snap.organState;
     if (org.emphysema !== 'none') next.emphysema = org.emphysema;
     if (org.cacGrade !== 'none') next.cacGrade = org.cacGrade;
+    if (org.cacAgatstonScore) next.cacAgatstonScore = org.cacAgatstonScore;
     if (org.pleuralEffusion !== 'none') {
       next.pleuralEffusion = org.pleuralEffusion;
       next.pleuralEffusionSide = org.pleuralEffusionSide;

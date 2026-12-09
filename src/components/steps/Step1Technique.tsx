@@ -24,6 +24,8 @@ import {
   TechnicalQuality,
 } from '../../types/ndtk';
 
+export type QuickCasePresetId = 'smoker_mild' | 'smoker_mod_s' | 'followup_stable_12m';
+
 interface Step1TechniqueProps {
   technique: TechniqueState;
   priorImportSummary: PriorImportSummary | null;
@@ -34,6 +36,7 @@ interface Step1TechniqueProps {
   };
   onClearPriorImport: () => void;
   onGoToLungsStep: () => void;
+  onApplyPreset: (preset: QuickCasePresetId) => void;
 }
 
 const CATEGORIES: LungRadsCategory[] = ['0', '1', '2', '3', '4A', '4B', '4X'];
@@ -53,8 +56,10 @@ export function Step1Technique({
   onImportPriorReports,
   onClearPriorImport,
   onGoToLungsStep,
+  onApplyPreset,
 }: Step1TechniqueProps) {
   const [importOpen, setImportOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [examSlots, setExamSlots] = useState<PriorExamInput[]>(() => [createEmptyExamSlot()]);
   const [importError, setImportError] = useState('');
 
@@ -601,6 +606,97 @@ export function Step1Technique({
             className="w-full px-3 py-2 text-[13px] rounded-xl glass-input"
           />
         </div>
+      </div>
+
+      {/* Quick Case Presets & Keyboard Shortcuts */}
+      <div className="p-4 rounded-2xl glass-card space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-[13px] font-semibold text-slate-800 dark:text-slate-100">
+              Szybkie presety przypadków (1 klik)
+            </div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">
+              Najczęstsze scenariusze badań przesiewowych — natychmiast ustawiają bazowe pola.
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShortcutsOpen((prev) => !prev)}
+            className="text-xs font-medium text-sky-700 dark:text-sky-300 hover:underline whitespace-nowrap"
+          >
+            {shortcutsOpen ? 'Ukryj skróty klawiszowe' : 'Skróty klawiszowe'}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <button
+            type="button"
+            onClick={() => onApplyPreset('smoker_mild')}
+            className="px-3 py-2.5 rounded-xl glass-btn text-left transition-all"
+          >
+            <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+              Czyste płuca + łagodna rozedma + CAC 1
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              Kat. 1 · bez Modyfikatora S
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onApplyPreset('smoker_mod_s')}
+            className="px-3 py-2.5 rounded-xl glass-btn text-left transition-all"
+          >
+            <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+              Czyste płuca + rozedma umiark. + CAC 2
+            </div>
+            <div className="text-[11px] text-amber-700 dark:text-amber-300 mt-0.5">
+              Kat. 1S · aktywny Modyfikator S
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onApplyPreset('followup_stable_12m')}
+            className="px-3 py-2.5 rounded-xl glass-btn text-left transition-all"
+          >
+            <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+              Kontrola roczna stabilna (12 mies.)
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              Szablon 2 · bez nowych guzków · Kat. 1
+            </div>
+          </button>
+        </div>
+
+        {shortcutsOpen && (
+          <div className="pt-2.5 border-t border-slate-900/10 dark:border-sky-200/12 grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1.5 text-[11.5px] text-slate-600 dark:text-slate-300 font-mono">
+            <div>
+              <strong className="text-slate-900 dark:text-slate-100">Alt+1..8</strong> — skok do kroku
+            </div>
+            <div>
+              <strong className="text-slate-900 dark:text-slate-100">Alt+←/→</strong> — poprz./nast. krok
+            </div>
+            <div>
+              <strong className="text-slate-900 dark:text-slate-100">Alt+N</strong> — dodaj guzek lity
+            </div>
+            <div>
+              <strong className="text-slate-900 dark:text-slate-100">Alt+G</strong> — dodaj guzek GGN
+            </div>
+            <div>
+              <strong className="text-slate-900 dark:text-slate-100">Alt+P</strong> — dodaj part-solid
+            </div>
+            <div>
+              <strong className="text-slate-900 dark:text-slate-100">Alt+J</strong> — dodaj przyopłucnowy
+            </div>
+            <div>
+              <strong className="text-slate-900 dark:text-slate-100">Alt+C</strong> — kopiuj opis do RIS
+            </div>
+            <div>
+              <strong className="text-slate-900 dark:text-slate-100">Alt+D</strong> — pasek dyktowania PL
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

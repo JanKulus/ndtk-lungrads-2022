@@ -14,6 +14,7 @@ export type TechnicalQuality = 'good' | 'minor_artifacts' | 'nondiagnostic';
 
 export interface TechniqueState {
   templateMode: TemplateMode;
+  examDateIso: string; // Current exam date YYYY-MM-DD (used for SIMP calendar follow-up calculation)
   // Template 1
   baselinePriorDate: string;
   // Template 2
@@ -183,7 +184,14 @@ export interface CystHistoryPoint {
   resolved?: boolean;
 }
 
-export type EmphysemaGrade = 'none' | 'mild' | 'moderate_severe';
+export type EmphysemaGrade =
+  | 'none'
+  | 'trace'
+  | 'mild'
+  | 'moderate'
+  | 'confluent'
+  | 'advanced'
+  | 'moderate_severe';
 
 export type InflammationType =
   | 'consolidation'
@@ -300,6 +308,7 @@ export interface ReportState {
   thyroidDetail: string;
   // Section 5: Heart & Vessels
   cacGrade: CacGrade;
+  cacAgatstonScore: string;
   cacDetail: string;
   pericardialEffusion: PericardialEffusionGrade;
   pericardialThicknessMm: string;
@@ -321,6 +330,7 @@ export interface ReportState {
   manualCategoryOverride: LungRadsCategory | '';
   excludedSIds: string[]; // "Znane/stabilne — bez S"
   alwaysIncludeBonesAndAbdomen: boolean;
+  includeNoduleTrendTable: boolean;
   customRecommendation: string;
   customConclusionNote: string;
   // Catalog selections & contextual notes across sections 2-7
